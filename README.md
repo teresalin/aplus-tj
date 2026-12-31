@@ -16,6 +16,7 @@ A Plus keeps that information in one database behind a staff-only web interface:
 
 - **Class management**: create classes with a teacher, grade level, capacity, and weekly timetable, and see at a glance how full each class is.
 - **Student, parent, and staff directories**: searchable, sortable tables with CSV export; student and staff profiles with school, enrollment, and contact details (email and phone are clickable).
+- **Enrollment**: enroll a student in a class from the student page, unenroll them with a last day that stays on record, and correct dates. A full class or a repeated enrollment is refused.
 - **Class sessions**: schedule individual class meetings, reschedule or delete them, and filter by the last 7 days, this month, or year to date.
 - **Attendance**: a weekly grid per class showing who was present or absent at each session, with week-by-week navigation; each session also has a page listing who attended and who was absent.
 - **Assignments**: create, edit, and delete homework for a class, and switch between all, upcoming, and past-due assignments.
@@ -24,7 +25,7 @@ A Plus keeps that information in one database behind a staff-only web interface:
 
 **Still in progress:**
 
-- Billing pages are placeholders, and changing a student's class enrollment isn't implemented yet.
+- Billing pages are placeholders, and attendance can be viewed but not recorded yet.
 
 There is no public demo deployment or screenshots in the repository yet.
 
@@ -163,6 +164,6 @@ While neither reviewer has reviewed all of it, up to the latest commit, it waits
 ## Future improvements
 
 - **Billing:** tuition records and payments. The database tables exist; the UI is still a placeholder.
-- **Enrollment:** enrolling students in, and removing them from, classes from the student page.
+- **Attendance:** recording who attended a session. The app only shows attendance that is already in the database.
 - **Upgrade** to Next.js 16 and ESLint 9. Next.js 15 gets security fixes only [until January 31, 2027](https://nextjs.org/support-policy).
 - **End-to-end tests** (for example Playwright) for the main create/edit flows, plus screenshots or a demo deployment.

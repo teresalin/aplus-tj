@@ -1,41 +1,57 @@
 "use client";
 
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
-import type { Dayjs } from "dayjs";
+import dayjs, { type Dayjs } from "dayjs";
 import { MenuItem, TextField } from "@mui/material";
 
 import FormSection from "@/components/FormSection";
 import FormDialog from "@/components/FormDialog";
+import { useApiMutation } from "@/hooks/use-api-mutation";
+import { fromPickerDate, isCompletePickerDate } from "@/lib/dates";
 import type { ClassOption } from "@/modules/classes";
 
-export interface ClassEnrollmentValues {
+interface ClassEnrollmentValues {
   classId: string;
   startDate: Dayjs | null;
 }
 
-const emptyEnrollment: ClassEnrollmentValues = { classId: "", startDate: null };
-
-export interface IClassEnrollmentDialogProps {
+interface ClassEnrollmentDialogProps {
   open: boolean;
   onClose: () => void;
-  onSubmit: (values: ClassEnrollmentValues) => Promise<void>;
+  studentId: string;
+  /** The classes the student can join. */
   classes: ClassOption[];
 }
 
 export default function ClassEnrollmentDialog({
   open,
   onClose,
-  onSubmit,
+  studentId,
   classes,
-}: IClassEnrollmentDialogProps) {
-  // TODO take current classes out of the dropdown
+}: ClassEnrollmentDialogProps) {
+  const mutate = useApiMutation();
+
+  const handleEnroll = async (values: ClassEnrollmentValues) => {
+    const enrolled = await mutate({
+      method: "POST",
+      url: `/api/persons/students/${studentId}/enrollments`,
+      body: {
+        classId: values.classId,
+        startDate: fromPickerDate(values.startDate),
+      },
+      successMessage: "Student enrolled successfully",
+    });
+    if (enrolled) onClose();
+  };
+
   return (
-    <FormDialog
+    <FormDialog<ClassEnrollmentValues>
       open={open}
       title="Enroll in class"
-      initialValues={emptyEnrollment}
+      initialValues={{ classId: "", startDate: dayjs() }}
+      canSubmit={(values) => isCompletePickerDate(values.startDate)}
       onClose={onClose}
-      onSubmit={onSubmit}
+      onSubmit={handleEnroll}
     >
       {(values, setValues) => (
         <FormSection>
@@ -45,6 +61,9 @@ export default function ClassEnrollmentDialog({
             id="classId"
             name="classId"
             label="Class"
+            helperText={
+              classes.length === 0 && "There are no other classes to enroll in."
+            }
             value={values.classId}
             onChange={(e) =>
               setValues((prev) => ({ ...prev, classId: e.target.value }))
@@ -57,7 +76,7 @@ export default function ClassEnrollmentDialog({
             ))}
           </TextField>
           <DatePicker
-            label="Start date"
+            label="First day"
             format="YYYY-MM-DD"
             value={values.startDate}
             onChange={(date) =>

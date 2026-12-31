@@ -24,6 +24,16 @@ export function fromPickerDate(value: Dayjs | null | undefined): string | null {
   return value ? value.format("YYYY-MM-DD") : null;
 }
 
+/** The years the date pickers accept; any other is a typing slip, like 1020. */
+export function isPlausibleYear(year: number): boolean {
+  return year >= 1900 && year <= 2099;
+}
+
+/** Whether a date picker holds a finished date, rather than partial input. */
+export function isCompletePickerDate(value: Dayjs | null): value is Dayjs {
+  return !!value?.isValid() && isPlausibleYear(value.year());
+}
+
 /** Prisma represents `TIME` columns as Dates on 1970-01-01 UTC; the app uses "HH:mm:ss". */
 export function timeOfDayToDate(time: string): Date {
   return new Date(`1970-01-01T${time}Z`);

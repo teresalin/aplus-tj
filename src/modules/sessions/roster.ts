@@ -6,7 +6,7 @@ interface RosterStudent {
   person: { name: string };
 }
 
-interface EnrollmentPeriod {
+export interface EnrollmentPeriod {
   startDate: Date;
   endDate: Date | null;
 }
