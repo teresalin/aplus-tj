@@ -38,6 +38,14 @@ export const canReport = (checks) =>
   REVIEWER_CHECKS.some((name) => checks.some((c) => c.name === name)) &&
   checks.every((c) => c.status === "completed");
 
+// Several runs can try to merge the same commit. Only the newest says why not.
+export const withoutOldMerges = (checks) => {
+  const newest = checks
+    .filter((c) => c.name === "merge" && c.conclusion !== "skipped")
+    .sort((a, b) => b.id - a.id)[0];
+  return checks.filter((c) => c.name !== "merge" || c === newest);
+};
+
 // `messages` are the PR's commit messages, which name the findings they fixed.
 // `stops` are the reasons merge-approved.yml gave for leaving the merge.
 export function report({
@@ -114,8 +122,21 @@ export function report({
   const outside = [...comments, ...reviews, ...conversation].some(
     (item) => !trusted(item),
   );
+  // Nor on CodeRabbit's review alone when it had doubts, or was dismissed.
+  const unapproved =
+    reviewed("CodeRabbit") &&
+    !reviewed("Sourcery review") &&
+    !reviews.some(
+      (r) =>
+        r.user?.login === "coderabbitai[bot]" &&
+        r.commit_id === sha &&
+        r.state === "APPROVED",
+    );
   for (const reason of [
     ...stops,
+    ...(unapproved
+      ? ["CodeRabbit finished without approving this commit."]
+      : []),
     ...(outside ? ["someone without access to the repo commented."] : []),
   ]) {
     lines.push(`NEEDS A PERSON TO MERGE: ${reason}`);
@@ -277,6 +298,7 @@ async function main() {
     ].map(all),
   );
   const stops = [];
+  checks = withoutOldMerges(checks);
   for (const c of checks) {
     if (c.name !== "merge" || c.conclusion !== "failure") continue;
     for (const { message } of await api(`check-runs/${c.id}/annotations`)) {

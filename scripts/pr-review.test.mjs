@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { canReport, report } from "./pr-review.mjs";
+import { canReport, report, withoutOldMerges } from "./pr-review.mjs";
 
 const bot = { login: "coderabbitai[bot]", type: "Bot" };
 const person = { login: "someone", type: "User" };
@@ -78,6 +78,38 @@ it("isn't clean when a passing check wasn't a full review", () => {
   const output = run({ checks: [reviewed[1], ci], reviews: [full("old")] });
   expect(output).toContain("NOT FULLY REVIEWED by Sourcery review");
   expect(output).not.toContain("CLEAN");
+});
+
+it("says when the only review isn't an approval", () => {
+  const reason = "CodeRabbit finished without approving";
+  const review = (state, commit_id = "new") => ({
+    user: bot,
+    state,
+    commit_id,
+    body: "",
+  });
+  expect(run({ reviews: [review("APPROVED")] })).not.toContain(reason);
+  expect(run({ reviews: [full("new")] })).not.toContain(reason);
+  for (const reviews of [
+    [],
+    [review("DISMISSED")],
+    [review("APPROVED", "old")],
+  ]) {
+    expect(run({ reviews })).toContain(reason);
+  }
+});
+
+it("uses only the newest attempt to merge", () => {
+  const merge = (id, conclusion) => ({ ...check("merge", conclusion), id });
+  const [failed, passed, skipped] = [
+    merge(1, "failure"),
+    merge(2, "success"),
+    merge(3, "skipped"),
+  ];
+  expect(withoutOldMerges([failed, reviewed[0], skipped, passed])).toEqual([
+    reviewed[0],
+    passed,
+  ]);
 });
 
 it("reports once one reviewer and every check are done", () => {

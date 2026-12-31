@@ -41,7 +41,8 @@ jobs:
           echo "CodeRabbit: ${state:-missing}"
           # After a review, its approval starts the merge instead.
           case "$state" in
-            success | running | failure | action_required) ;;
+            success | failure | action_required) ;;
+            running) echo "::error::CodeRabbit is still reviewing. Run this job again once it is done."; exit 1 ;;
             *) echo "needed=true" >>"$GITHUB_OUTPUT" ;;
           esac
 
@@ -124,8 +125,8 @@ jobs:
           # CI tested; its parents are the base and the PR commit.
           [ -z "$REVIEW" ] || [ "$(gh api "$pr/reviews/$REVIEW" --jq '.state')" = APPROVED ] ||
             stop "CodeRabbit's approval was withdrawn."
-          [ "$(gh api "$pr" --jq '.base.ref')" = "$BASE" ] ||
-            stop "its target branch changed after the review."
+          retargeted=$(gh api --paginate "repos/$GH_REPO/issues/$PR/timeline" --jq '.[] | select(.event | IN("base_ref_changed", "automatic_base_change_succeeded")) | .event')
+          [ -z "$retargeted" ] || stop "its target branch was changed, so the reviews may not cover all of it."
           tested=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq '[.parents[].sha] | join(" ")')
           live=$(gh api "repos/$GH_REPO/git/ref/heads/$BASE" --jq '.object.sha')
           [ "$tested" = "$live $SHA" ] || stop "$BASE or this PR changed after CI tested it."

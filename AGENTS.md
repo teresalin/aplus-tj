@@ -7,7 +7,7 @@ This applies to every agent, on every machine. Whenever you open a pull request 
 1. Run `node scripts/pr-review.mjs`. It waits for CI and the reviewers, for up to 9 minutes.
    - `STILL WAITING`: run it again.
    - `RATE LIMITED`: wait as long as it says, then run it again.
-   - `NOT STARTED`: comment `@coderabbitai review` or `@sourcery-ai review` on the pull request, whichever it names, or ask the user to if you can't. Then run it again. If neither reviewer starts, tell the user.
+   - `NOT STARTED`: comment `@coderabbitai review` or `@sourcery-ai review` on the pull request, whichever it names, or ask the user to if you can't. Then run it again. If it still hasn't started, tell the user.
    - `COVERED BY THE OTHER REVIEWER`: the other reviewer has reviewed the whole pull request. Nothing to fix, and don't wait for this one. If it is out of credit, mention it to the user.
    - `NOT FULLY REVIEWED`: no single reviewer has reviewed the whole pull request up to this commit. First fix whatever else it printed and push. When nothing is left to fix, comment `@coderabbitai review`. If CodeRabbit is out of credit, comment `@sourcery-ai review` instead: that starts a full review, while its automatic check after a push only covers its old findings and security. Then run this again. If neither can review, tell the user.
    - `NO CI RUN`: fix any `CONFLICT` it also printed, because GitHub doesn't run CI on a conflict. Otherwise tell the user.

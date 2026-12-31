@@ -37,6 +37,7 @@ case "$*" in
   */reviews/9*) name=approval ;;
   */reviews*) name=reviews ;;
   */comments*) name=comments ;;
+  */timeline*) name=timeline ;;
   */commits/tested*) name=tested ;;
   */git/ref/*) name=live ;;
   *) name=pr ;;
@@ -104,6 +105,7 @@ function merge(answers, review = "9", step = mergeStep) {
     approval: { state: "APPROVED" },
     reviews: [approved],
     comments: [],
+    timeline: [{ event: "committed" }, { event: "reviewed" }],
     tested: { parents: [{ sha: "base" }, { sha: "head" }] },
     live: { object: { sha: "base" } },
     pr: { commits: 1, base: { ref: "main" } },
@@ -182,6 +184,8 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
       fallbackStep,
     );
     expect(output.includes("needed=true")).toBe(needed);
+    // Nothing restarts this by itself, so it has to be visible.
+    expect(output.includes("still reviewing")).toBe(states[0] === null);
   });
 
   it("Sourcery stands in when CodeRabbit's check passes without a review", () => {
@@ -227,6 +231,7 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
     ["open review threads", { threads: threads(true, false) }],
     ["review rules", { files: [{ filename: "AGENTS.md" }] }],
     ["withdrawn", { approval: { state: "DISMISSED" } }],
+    ["target branch", { timeline: [{ event: "base_ref_changed" }] }],
     ["changed after CI", { live: { object: { sha: "newer" } } }],
     [
       "without access",
