@@ -33,7 +33,7 @@ jobs:
       - id: wait
         run: |
           for try in {1..40}; do
-            state=$(gh api "repos/$GH_REPO/commits/$SHA/check-runs?check_name=CodeRabbit" --jq '.check_runs[] | select(.app.slug == "coderabbitai") | .conclusion // "running"')
+            state=$(gh api "repos/$GH_REPO/commits/$SHA/check-runs?check_name=CodeRabbit" --jq '[.check_runs[] | select(.app.slug == "coderabbitai")] | max_by(.id) // empty | .conclusion // "running"')
             [ -z "$state" ] || [ "$state" = running ] || break
             sleep 30
           done
@@ -82,9 +82,14 @@ jobs:
           pr="repos/$GH_REPO/pulls/$PR"
           stop() { echo "::error::Not merging: $1 Check it and merge it yourself."; exit 1; }
 
+          # The newest run of a reviewer's check, or nothing if it never started.
+          review() {
+            gh api "repos/$GH_REPO/commits/$SHA/check-runs?check_name=$1" --jq "[.check_runs[] | select(.app.slug == \"$2\")] | max_by(.id) // empty | .conclusion // \"running\""
+          }
+
           # Sourcery may still be reviewing.
           for try in {1..40}; do
-            sourcery=$(gh api "repos/$GH_REPO/commits/$SHA/check-runs?check_name=Sourcery%20review" --jq '.check_runs[] | select(.app.slug == "sourcery-ai") | .conclusion // "running"')
+            sourcery=$(review Sourcery%20review sourcery-ai)
             [ -z "$sourcery" ] || [ "$sourcery" = running ] || break
             sleep 30
           done
@@ -94,12 +99,6 @@ jobs:
             # Out of credit, skipped or missing: CodeRabbit's approval is enough.
             *) [ -n "$REVIEW" ] || stop "no reviewer has reviewed this commit." ;;
           esac
-
-          # Its check passes even when it asks for a person. It may not repeat that
-          # after a push, so its latest assessment counts, whichever commit it is on.
-          # shortcut: matches Sourcery's wording, update it if they reword it.
-          assessments=$(gh api --paginate "$pr/reviews" --jq '.[] | select(.user.login == "sourcery-ai[bot]") | .body // "" | select(contains("Sourcery assessment")) | test("needs a human reviewer"; "i")')
-          [ "$(tail -n 1 <<<"$assessments")" != true ] || stop "Sourcery says it needs a human reviewer."
 
           # Sourcery's check passes even when it left smaller findings.
           open=$(gh api graphql --paginate -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" -F pr="$PR" -f query='
@@ -150,6 +149,21 @@ jobs:
           tested=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq '[.parents[].sha] | join(" ")')
           live=$(gh api "repos/$GH_REPO/git/ref/heads/$BASE" --jq '.object.sha')
           [ "$tested" = "$live $SHA" ] || stop "$BASE or this PR changed after CI tested it."
+
+          # Sourcery's check passes even when it asks for a person. It may not repeat that
+          # after a push, so its latest assessment counts, whichever commit it is on.
+          # shortcut: matches Sourcery's wording, update it if they reword it.
+          assessments=$(gh api --paginate "$pr/reviews" --jq '.[] | select(.user.login == "sourcery-ai[bot]") | .body // "" | select(contains("Sourcery assessment")) | test("needs a human reviewer"; "i")')
+          [ "$(tail -n 1 <<<"$assessments")" != true ] || stop "Sourcery says it needs a human reviewer."
+
+          # Either reviewer may have started late, or again.
+          coderabbit=$(review CodeRabbit coderabbitai)
+          sourcery=$(review Sourcery%20review sourcery-ai)
+          for state in "$coderabbit" "$sourcery"; do
+            case "$state" in
+              running | failure | action_required) stop "a review is '$state'." ;;
+            esac
+          done
 
           # Refuses if anything was pushed after the review.
           gh pr merge "$PR" --merge --match-head-commit "$SHA"

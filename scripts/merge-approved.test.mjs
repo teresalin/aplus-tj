@@ -9,18 +9,25 @@ const workflow = readFileSync(
   new URL("../.github/workflows/merge-approved.yml", import.meta.url),
   "utf8",
 ).replaceAll("\r\n", "\n");
-const step = workflow
-  .split("- name: Merge, unless a person should decide\n        run: |\n")[1]
-  .split("\n      # A merge made with GITHUB_TOKEN")[0]
-  .replace(/^ {10}/gm, "");
+const script = (start, end) =>
+  workflow
+    .split(`${start}\n        run: |\n`)[1]
+    .split(end)[0]
+    .replace(/^ {10}/gm, "");
+const mergeStep = script(
+  "- name: Merge, unless a person should decide",
+  "\n      # A merge made with GITHUB_TOKEN",
+);
+const fallbackStep = script("- id: wait", "\n  # Runs again here");
 
 // Stands in for GitHub's CLI: picks the answer by URL and applies --jq to it.
 const GH = `#!/bin/sh
-[ "$1" = pr ] && { echo MERGED; exit; }
+[ "$1 $2" = "pr merge" ] && { echo MERGED; exit; }
 for query; do :; done
 case "$*" in
   *graphql*) name=threads ;;
-  *check-runs*) name=sourcery ;;
+  *check_name=CodeRabbit*) name=coderabbit ;;
+  *check_name=Sourcery*) name=sourcery ;;
   */files*) name=files ;;
   */pulls/1/commits*) name=commits ;;
   */reviews/9*) name=approval ;;
@@ -55,16 +62,22 @@ const threads = (...resolved) => ({
     },
   },
 });
-const sourcery = (conclusion) => ({
-  check_runs: [
-    { app: { slug: "sourcery-ai" }, status: "completed", conclusion },
-  ],
+// Each conclusion is one run of the check, oldest first. null is still running.
+const runs = (slug, conclusions) => ({
+  check_runs: conclusions.map((conclusion, id) => ({
+    id,
+    app: { slug },
+    conclusion,
+  })),
 });
+const sourcery = (...conclusions) => runs("sourcery-ai", conclusions);
+const coderabbit = (...conclusions) => runs("coderabbitai", conclusions);
 
-function merge(answers, review = "9") {
+function merge(answers, review = "9", step = mergeStep) {
   const dir = mkdtempSync(join(tmpdir(), "merge-approved-"));
   const all = {
     sourcery: sourcery("success"),
+    coderabbit: coderabbit("success"),
     threads: threads(true),
     files: [{ filename: "src/a.ts" }],
     commits: [{ author: { login: "owner" } }],
@@ -80,10 +93,11 @@ function merge(answers, review = "9") {
     writeFileSync(join(dir, `${name}.json`), JSON.stringify(answer));
   }
   writeFileSync(join(dir, "gh"), GH, { mode: 0o755 });
+  writeFileSync(join(dir, "output"), "");
   writeFileSync(join(dir, "step.sh"), step);
   writeFileSync(join(dir, "no-sleep.sh"), "sleep() { :; }\n");
   try {
-    return execFileSync("bash", ["-e", join(dir, "step.sh")], {
+    const log = execFileSync("bash", ["-e", join(dir, "step.sh")], {
       encoding: "utf8",
       stdio: "pipe",
       env: {
@@ -94,11 +108,13 @@ function merge(answers, review = "9") {
         GH_REPO: "owner/repo",
         PR: "1",
         REVIEW: review,
+        GITHUB_OUTPUT: join(dir, "output"),
         SHA: "head",
         BASE: "main",
         GITHUB_SHA: "tested",
       },
     });
+    return log + readFileSync(join(dir, "output"), "utf8");
   } catch (error) {
     return error.stdout + error.stderr;
   } finally {
@@ -123,9 +139,28 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
       { reviews: [bot("sourcery-ai", null), approved] },
     ],
     ["Sourcery is out of credit", { sourcery: sourcery("skipped") }],
+    [
+      "a failed review was run again",
+      { sourcery: sourcery("failure", "success") },
+    ],
     ["Sourcery never started", { sourcery: { check_runs: [] } }],
   ])("merges when %s", (_, answers) => {
     expect(merge(answers)).toContain("MERGED");
+  });
+
+  it.each([
+    ["skipped", ["skipped"], true],
+    ["missing", [], true],
+    ["successful", ["success"], false],
+    ["failed", ["failure"], false],
+    ["unfinished", [null], false],
+  ])("Sourcery stands in when CodeRabbit is %s: %s", (_, states, needed) => {
+    const output = merge(
+      { coderabbit: coderabbit(...states) },
+      "",
+      fallbackStep,
+    );
+    expect(output.includes("needed=true")).toBe(needed);
   });
 
   it("needs one real review, whichever reviewer it is from", () => {
@@ -147,6 +182,8 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
     ],
     ["'failure'", { sourcery: sourcery("failure") }],
     ["'running'", { sourcery: sourcery(null) }],
+    ["'running'", { sourcery: sourcery("success", null) }],
+    ["a review is 'running'", { coderabbit: coderabbit("skipped", null) }],
     ["open review threads", { threads: threads(true, false) }],
     ["review rules", { files: [{ filename: "AGENTS.md" }] }],
     ["withdrawn", { approval: { state: "DISMISSED" } }],
