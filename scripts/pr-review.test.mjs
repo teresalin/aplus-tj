@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { report } from "./pr-review.mjs";
+import { canReport, report, withoutOldAttempts } from "./pr-review.mjs";
 
 const bot = { login: "coderabbitai[bot]", type: "Bot" };
 const person = { login: "someone", type: "User" };
@@ -19,6 +19,13 @@ const check = (name, conclusion, status = "completed") => ({
   conclusion,
   status,
   html_url: "url",
+  output: { title: "Finished" },
+});
+const full = (commit_id) => ({
+  user: { login: "sourcery-ai[bot]", type: "Bot" },
+  state: "COMMENTED",
+  commit_id,
+  body: "### Sourcery assessment\n\n**Fine.**",
 });
 const reviewed = [
   check("CodeRabbit", "success"),
@@ -40,8 +47,20 @@ const run = (overrides) =>
 it("is clean only when reviewed, passing and mergeable", () => {
   expect(run()).toContain("CLEAN");
   for (const problem of [
-    { checks: [reviewed[0], check("Sourcery review", "skipped")] },
-    { checks: [check("CodeRabbit", "neutral"), reviewed[1]] },
+    {
+      checks: [
+        check("CodeRabbit", "neutral"),
+        check("Sourcery review", "skipped"),
+        check("checks", "success"),
+      ],
+    },
+    {
+      checks: [
+        reviewed[0],
+        check("Sourcery review", "failure"),
+        check("checks", "success"),
+      ],
+    },
     { checks: [...reviewed, check("checks", "failure")] },
     { pr: { mergeable: false, base: { ref: "main" } } },
     { pr: { mergeable: null, merged: false, base: { ref: "main" } } },
@@ -51,6 +70,91 @@ it("is clean only when reviewed, passing and mergeable", () => {
     { comments: [comment()] },
   ]) {
     expect(run(problem)).not.toContain("CLEAN");
+  }
+});
+
+it("isn't clean when a passing check wasn't a full review", () => {
+  const ci = check("checks", "success");
+  const output = run({ checks: [reviewed[1], ci], reviews: [full("old")] });
+  expect(output).toContain("NOT FULLY REVIEWED by Sourcery review");
+  expect(output).not.toContain("CLEAN");
+});
+
+it("says when the only review isn't an approval", () => {
+  const reason = "CodeRabbit finished without approving";
+  const review = (state, commit_id = "new") => ({
+    user: bot,
+    state,
+    commit_id,
+    body: "",
+  });
+  expect(run({ reviews: [review("APPROVED")] })).not.toContain(reason);
+  for (const reviews of [
+    [],
+    [review("DISMISSED")],
+    [full("new")],
+    [review("APPROVED", "old")],
+  ]) {
+    expect(run({ reviews })).toContain(reason);
+  }
+});
+
+it("asks for a review, not a person, when nobody reviewed all of it", () => {
+  const output = run({
+    checks: [
+      reviewed[1],
+      check("checks", "success"),
+      check("merge", "failure"),
+    ],
+    stops: ["no reviewer has reviewed all of it, up to the latest commit."],
+  });
+  expect(output).toContain("NOT FULLY REVIEWED");
+  expect(output).not.toMatch(/NEEDS A PERSON|FAILED CHECK/);
+});
+
+it("drops a failed fallback once a newer run replaced it", () => {
+  const failed = { ...check("fallback", "failure"), id: 1 };
+  const skipped = { ...check("fallback", "skipped"), id: 2 };
+  expect(withoutOldAttempts([failed])).toEqual([failed]);
+  expect(withoutOldAttempts([failed, skipped])).toEqual([skipped]);
+});
+
+it("uses only the newest attempt to merge", () => {
+  const merge = (id, conclusion) => ({ ...check("merge", conclusion), id });
+  const [failed, passed, skipped] = [
+    merge(1, "failure"),
+    merge(2, "success"),
+    merge(3, "skipped"),
+  ];
+  expect(withoutOldAttempts([failed, reviewed[0], skipped, passed])).toEqual([
+    reviewed[0],
+    passed,
+  ]);
+});
+
+it("reports once one reviewer and every check are done", () => {
+  const ci = check("checks", "success");
+  expect(canReport([reviewed[1], ci])).toBe(true);
+  expect(canReport([ci])).toBe(false);
+  expect(canReport([reviewed[1], check("checks", null, "queued")])).toBe(false);
+});
+
+it("accepts one review when the other reviewer is out of credit", () => {
+  const ci = check("checks", "success");
+  const rateLimited = {
+    ...reviewed[0],
+    output: { title: "Review rate limited" },
+  };
+  for (const checks of [
+    [rateLimited, reviewed[1], ci],
+    [reviewed[0], check("Sourcery review", "skipped"), ci],
+    [check("CodeRabbit", "skipped"), reviewed[1], ci],
+    [check("CodeRabbit", "timed_out"), reviewed[1], ci],
+    [reviewed[1], ci],
+  ]) {
+    const output = run({ checks, reviews: [full("new")] });
+    expect(output).toContain("COVERED BY THE OTHER REVIEWER");
+    expect(output).not.toMatch(/NOT FULLY REVIEWED|FAILED CHECK/);
   }
 });
 
