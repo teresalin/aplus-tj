@@ -6,7 +6,7 @@ import { NotFoundError } from "@/lib/errors/custom-errors";
 import { UpdateStudentSchema } from "@/modules/persons/students";
 import { studentService } from "@/modules/persons/students/student.service";
 
-type Params = { params: { studentId: string } };
+type Params = { params: Promise<{ studentId: string }> };
 
 /**
  * PATCH /api/persons/students/:studentId
@@ -15,7 +15,7 @@ type Params = { params: { studentId: string } };
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     await authorize("admin");
-    const studentId = parseId(params.studentId);
+    const studentId = parseId((await params).studentId);
     const data = await parseBody(req, UpdateStudentSchema);
     const student = await studentService.update(studentId, data);
     if (!student) throw new NotFoundError("Student not found");

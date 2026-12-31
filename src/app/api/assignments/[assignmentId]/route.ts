@@ -5,7 +5,7 @@ import { parseBody, parseId } from "@/lib/api/request";
 import { UpdateAssignmentSchema } from "@/modules/assignments";
 import { assignmentService } from "@/modules/assignments/assignment.service";
 
-type Params = { params: { assignmentId: string } };
+type Params = { params: Promise<{ assignmentId: string }> };
 
 /**
  * PUT /api/assignments/:assignmentId
@@ -14,7 +14,7 @@ type Params = { params: { assignmentId: string } };
 export async function PUT(req: NextRequest, { params }: Params) {
   try {
     await authorize("admin");
-    const assignmentId = parseId(params.assignmentId);
+    const assignmentId = parseId((await params).assignmentId);
     const data = await parseBody(req, UpdateAssignmentSchema);
     const assignment = await assignmentService.update(assignmentId, data);
     return NextResponse.json(assignment);
@@ -30,7 +30,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 export async function DELETE(_req: NextRequest, { params }: Params) {
   try {
     await authorize("admin");
-    const assignmentId = parseId(params.assignmentId);
+    const assignmentId = parseId((await params).assignmentId);
     await assignmentService.delete(assignmentId);
     return new NextResponse(null, { status: 204 });
   } catch (error) {

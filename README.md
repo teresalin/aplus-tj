@@ -33,7 +33,7 @@ There is no public demo deployment or screenshots in the repository yet.
 
 | Area           | Technology                                                                                                                    |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Frontend       | Next.js 13.5 (App Router), React 18, TypeScript (strict), MUI 5, MUI X Data Grid and Date Pickers, react-big-calendar, Day.js |
+| Frontend       | Next.js 15.5 (App Router), React 19, TypeScript (strict), MUI 5, MUI X Data Grid and Date Pickers, react-big-calendar, Day.js |
 | Backend        | Next.js Server Components for reads, Route Handlers for writes, zod validation                                                |
 | Database       | PostgreSQL with Prisma ORM (schema and migrations in `prisma/`)                                                               |
 | Authentication | NextAuth.js with Google OAuth and JWT sessions; roles assigned from environment allowlists                                    |
@@ -156,7 +156,7 @@ A person has to merge when neither reviewer has reviewed all of it, up to the la
 
 ## Engineering decisions
 
-- **Route handlers for writes instead of Server Actions.** In Next.js 13.5, Server Actions are still experimental. Route handlers are stable, give the app an explicit HTTP API with real status codes, and keep authorization and validation in one obvious place per endpoint.
+- **Route handlers for writes instead of Server Actions.** Route handlers give the app an explicit HTTP API with real status codes, and keep authorization and validation in one obvious place per endpoint.
 - **Roles from environment allowlists.** The schema has no user accounts table, and a small school has a handful of staff. Allowlists (including whole-domain entries) keep access control declarative and need no admin screen. A role change takes effect the next time the user's session refreshes, without a code change.
 - **Feature folders over layer folders.** Everything about classes (queries, validation, types, UI) sits in `src/modules/classes`. Barrel files export only types and schemas, never server code, so client components can import from them safely.
 - **Server-rendered data, client-side interactivity.** Most pages ship no data-fetching code at all. The trade-off is a server round trip after each change (`router.refresh()`), which is fine for an internal tool with modest data volumes.
@@ -166,5 +166,5 @@ A person has to merge when neither reviewer has reviewed all of it, up to the la
 - **Billing:** tuition records and payments. The database tables exist; the UI is still a placeholder.
 - **Enrollment:** enrolling students in, and removing them from, classes from the student page.
 - **Real data** on the dashboard and schedule calendar, driven by class sessions.
-- **Upgrade** to a current Next.js/React release and move mutations to Server Actions.
+- **Upgrade** to Next.js 16 and ESLint 9. Next.js 15 gets security fixes only [until January 31, 2027](https://nextjs.org/support-policy).
 - **End-to-end tests** (for example Playwright) for the main create/edit flows, plus screenshots or a demo deployment.

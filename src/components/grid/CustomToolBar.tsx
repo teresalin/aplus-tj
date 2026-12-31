@@ -20,6 +20,25 @@ export interface CustomToolbarProps {
   setButtonEl: React.Dispatch<React.SetStateAction<HTMLButtonElement | null>>;
 }
 
+// Lets DataGrid's slotProps.toolbar accept this toolbar's own prop.
+declare module "@mui/x-data-grid" {
+  interface ToolbarPropsOverrides {
+    setButtonEl: CustomToolbarProps["setButtonEl"];
+  }
+}
+
+const buttonSx = {
+  padding: 0,
+  minHeight: 0,
+  minWidth: 0,
+  borderRadius: 5,
+  "& .MuiButton-startIcon": {
+    "& > *:first-of-type": { fontSize: 24 },
+    margin: 0,
+    padding: "4px",
+  },
+};
+
 function CustomToolBar({ children, setButtonEl }: CustomToolbarProps) {
   return (
     <GridToolbarContainer
@@ -31,69 +50,28 @@ function CustomToolBar({ children, setButtonEl }: CustomToolbarProps) {
       <Grid item>
         {children}
         <GridToolbarColumnsButton
-          title="Column visibility"
           ref={setButtonEl}
-          startIcon={<ViewColumnIcon />}
-          sx={{
-            padding: 0,
-            minHeight: 0,
-            minWidth: 0,
-            borderRadius: 5,
-            "& .MuiButton-startIcon": {
-              "& > *:first-of-type": { fontSize: 24 },
-              margin: 0,
-              padding: "4px",
-            },
+          slotProps={{
+            button: { startIcon: <ViewColumnIcon />, sx: buttonSx },
+            tooltip: { title: "Column visibility" },
           }}
         />
         <GridToolbarFilterButton
           ref={setButtonEl}
-          componentsProps={{
-            button: {
-              startIcon: <FilterListIcon />,
-            },
-          }}
-          sx={{
-            padding: 0,
-            minHeight: 0,
-            minWidth: 0,
-            borderRadius: 5,
-            "& .MuiButton-startIcon": {
-              "& > *:first-of-type": { fontSize: 24 },
-              margin: 0,
-              padding: "4px",
-            },
+          slotProps={{
+            button: { startIcon: <FilterListIcon />, sx: buttonSx },
           }}
         />
         <GridToolbarDensitySelector
-          title="Density"
-          startIcon={<TableRowsIcon />}
-          sx={{
-            padding: 0,
-            minHeight: 0,
-            minWidth: 0,
-
-            borderRadius: 5,
-            "& .MuiButton-startIcon": {
-              "& > *:first-of-type": { fontSize: 24 },
-              margin: 0,
-              padding: "4px",
-            },
+          slotProps={{
+            button: { startIcon: <TableRowsIcon />, sx: buttonSx },
+            tooltip: { title: "Density" },
           }}
         />
         <GridToolbarExport
-          title="Export"
-          startIcon={<DownloadForOfflineIcon />}
-          sx={{
-            padding: 0,
-            minHeight: 0,
-            minWidth: 0,
-            borderRadius: 5,
-            "& .MuiButton-startIcon": {
-              "& > *:first-of-type": { fontSize: 24 },
-              margin: 0,
-              padding: "4px",
-            },
+          slotProps={{
+            button: { startIcon: <DownloadForOfflineIcon />, sx: buttonSx },
+            tooltip: { title: "Export" },
           }}
         />
       </Grid>

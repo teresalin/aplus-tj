@@ -121,7 +121,7 @@ export default function SessionsDashboard({
       headerName: "Class Name",
       minWidth: 200,
       flex: 1,
-      valueGetter: ({ row }) => row.class.name,
+      valueGetter: (_value, row) => row.class.name,
       renderCell: ({ row, value }) => (
         <Link component={NextLink} href={`/sessions/${row.id}`}>
           {value}
@@ -133,21 +133,21 @@ export default function SessionsDashboard({
       headerName: "Teacher",
       minWidth: 150,
       flex: 1,
-      valueGetter: ({ row }) => row.teacher.person.name,
+      valueGetter: (_value, row) => row.teacher.person.name,
     },
     {
       field: "startTime",
       headerName: "Start Time",
       minWidth: 120,
       flex: 1,
-      valueFormatter: ({ value }) => (value ? formatLocalTime(value) : ""),
+      valueFormatter: (value) => (value ? formatLocalTime(value) : ""),
     },
     {
       field: "endTime",
       headerName: "End Time",
       minWidth: 120,
       flex: 1,
-      valueFormatter: ({ value }) => (value ? formatLocalTime(value) : ""),
+      valueFormatter: (value) => (value ? formatLocalTime(value) : ""),
     },
     {
       field: "status",

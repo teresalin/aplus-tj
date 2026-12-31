@@ -50,6 +50,10 @@ export default function BaseDataGrid<R extends GridValidRowModel>({
       onRowClick={onRowClick}
       initialState={{
         pagination: { paginationModel: { pageSize: 10 } },
+        // Search hidden columns too, such as ids.
+        filter: {
+          filterModel: { items: [], quickFilterExcludeHiddenColumns: false },
+        },
       }}
       slots={{
         toolbar: CustomToolBar,
@@ -63,7 +67,7 @@ export default function BaseDataGrid<R extends GridValidRowModel>({
           children: additionalToolbarButtons,
           setButtonEl,
         },
-        columnsPanel: {
+        columnsManagement: {
           getTogglableColumns,
         },
       }}

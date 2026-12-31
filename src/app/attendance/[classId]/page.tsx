@@ -17,15 +17,16 @@ export default async function ClassAttendancePage({
   params,
   searchParams,
 }: {
-  params: { classId: string };
-  searchParams: { week?: string | string[] };
+  params: Promise<{ classId: string }>;
+  searchParams: Promise<{ week?: string | string[] }>;
 }) {
   await requirePageAccess();
-  if (!isUuid(params.classId)) notFound();
+  const { classId } = await params;
+  if (!isUuid(classId)) notFound();
 
   const attendance = await attendanceService.getWeek(
-    params.classId,
-    parseWeekParam(searchParams.week),
+    classId,
+    parseWeekParam((await searchParams).week),
   );
   if (!attendance) notFound();
 

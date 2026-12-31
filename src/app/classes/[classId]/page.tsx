@@ -27,13 +27,14 @@ const labelSx = { fontWeight: 700, color: "primary.main" };
 export default async function ClassPage({
   params,
 }: {
-  params: { classId: string };
+  params: Promise<{ classId: string }>;
 }) {
   await requirePageAccess();
-  if (!isUuid(params.classId)) notFound();
+  const { classId } = await params;
+  if (!isUuid(classId)) notFound();
 
   const [classDetail, grades, teachers] = await Promise.all([
-    classService.getById(params.classId),
+    classService.getById(classId),
     gradeService.getAll(),
     staffService.getOptions(),
   ]);

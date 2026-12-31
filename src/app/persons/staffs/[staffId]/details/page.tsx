@@ -21,13 +21,14 @@ export const metadata: Metadata = { title: "Staff" };
 export default async function StaffDetailsPage({
   params,
 }: {
-  params: { staffId: string };
+  params: Promise<{ staffId: string }>;
 }) {
   await requirePageAccess();
-  if (!isUuid(params.staffId)) notFound();
+  const { staffId } = await params;
+  if (!isUuid(staffId)) notFound();
 
   const [staff, roles] = await Promise.all([
-    staffService.getById(params.staffId),
+    staffService.getById(staffId),
     roleService.getAll(),
   ]);
   if (!staff) notFound();

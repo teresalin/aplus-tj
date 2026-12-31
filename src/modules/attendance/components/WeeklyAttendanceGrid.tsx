@@ -57,7 +57,7 @@ export default function WeeklyAttendanceGrid({
         field: date,
         headerName: date,
         width: 130,
-        valueGetter: ({ row }) => row.attendance[date],
+        valueGetter: (_value, row) => row.attendance[date],
         renderCell: ({ row }) => renderChip(row.attendance[date]),
       }),
     ),

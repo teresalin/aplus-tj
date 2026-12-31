@@ -5,7 +5,7 @@ import { parseBody, parseId } from "@/lib/api/request";
 import { UpdateSessionSchema } from "@/modules/sessions";
 import { sessionService } from "@/modules/sessions/session.service";
 
-type Params = { params: { sessionId: string } };
+type Params = { params: Promise<{ sessionId: string }> };
 
 /**
  * PUT /api/sessions/:sessionId
@@ -15,7 +15,7 @@ type Params = { params: { sessionId: string } };
 export async function PUT(req: NextRequest, { params }: Params) {
   try {
     const { session: auth } = await authorize("admin");
-    const sessionId = parseId(params.sessionId);
+    const sessionId = parseId((await params).sessionId);
     const data = await parseBody(req, UpdateSessionSchema);
     const session = await sessionService.update(
       sessionId,
@@ -36,7 +36,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 export async function DELETE(_req: NextRequest, { params }: Params) {
   try {
     await authorize("admin");
-    const sessionId = parseId(params.sessionId);
+    const sessionId = parseId((await params).sessionId);
     await sessionService.delete(sessionId);
     return new NextResponse(null, { status: 204 });
   } catch (error) {

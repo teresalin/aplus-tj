@@ -126,7 +126,7 @@ export default function AssignmentsDashboard({
       headerName: "Class",
       minWidth: 150,
       flex: 1,
-      valueGetter: ({ row }) => row.class?.name,
+      valueGetter: (_value, row) => row.class?.name,
     },
     {
       field: "description",
@@ -139,14 +139,14 @@ export default function AssignmentsDashboard({
       headerName: "Due Date",
       minWidth: 120,
       flex: 1,
-      valueFormatter: ({ value }) => formatDate(value),
+      valueFormatter: (value) => formatDate(value),
     },
     {
       field: "createdAt",
       headerName: "Created On",
       minWidth: 120,
       flex: 1,
-      valueFormatter: ({ value }) => formatDate(value),
+      valueFormatter: (value) => formatDate(value),
     },
     {
       field: "action",
