@@ -52,9 +52,24 @@ const bot = (login, body, commit_id = "head", state = "COMMENTED") => ({
   state,
 });
 const approved = bot("coderabbitai", "", "head", "APPROVED");
-const assessment = (verdict) =>
-  bot("sourcery-ai", `### Sourcery assessment\n\n**${verdict}** Why.`, "old");
+const assessment = (verdict, commit_id = "old") =>
+  bot(
+    "sourcery-ai",
+    `### Sourcery assessment\n\n**${verdict}** Why.`,
+    commit_id,
+  );
 const asks = assessment("Needs a human reviewer.");
+// CodeRabbit's check passes when it is out of credit.
+const outOfCredit = {
+  check_runs: [
+    {
+      id: 1,
+      app: { slug: "coderabbitai" },
+      conclusion: "success",
+      output: { title: "Review rate limited" },
+    },
+  ],
+};
 const threads = (...resolved) => ({
   data: {
     repository: {
@@ -72,6 +87,7 @@ const runs = (slug, conclusions) => ({
     id,
     app: { slug },
     conclusion,
+    output: { title: "Finished" },
   })),
 });
 const sourcery = (...conclusions) => runs("sourcery-ai", conclusions);
@@ -168,15 +184,24 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
     expect(output.includes("needed=true")).toBe(needed);
   });
 
+  it("Sourcery stands in when CodeRabbit's check passes without a review", () => {
+    const answers = { coderabbit: outOfCredit };
+    expect(merge(answers, "", fallbackStep)).toContain("needed=true");
+    expect(merge(answers)).toContain("no reviewer has reviewed all of it");
+  });
+
   it("does nothing when another run already merged it", () => {
     const output = merge({ pr: { merged: true } });
     expect(output).toContain("Already merged");
     expect(output).not.toContain("MERGED");
   });
 
-  it("needs one real review, whichever reviewer it is from", () => {
-    const reviews = [bot("sourcery-ai", "Looks good.")];
+  it("needs one reviewer to have reviewed all of it", () => {
+    const reviews = [assessment("Fine.", "head")];
     expect(merge({ reviews }, "")).toContain("MERGED");
+    // After a push, Sourcery's check passes without a new full review.
+    const older = [assessment("Fine."), bot("sourcery-ai", "Thanks.")];
+    expect(merge({ reviews: older }, "")).toContain("no reviewer has reviewed");
     const neither = merge({ reviews, sourcery: sourcery("skipped") }, "");
     expect(neither).toContain("no reviewer has reviewed");
     expect(neither).not.toContain("MERGED");
@@ -184,7 +209,9 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
     expect(merge({ reviews, rerun }, "")).toContain("no reviewer has reviewed");
     // CodeRabbit objected before it ran out.
     const objection = bot("coderabbitai", "", "head", "CHANGES_REQUESTED");
-    expect(merge({ reviews: [objection] }, "")).toContain("asked for changes");
+    expect(merge({ reviews: [...reviews, objection] }, "")).toContain(
+      "asked for changes",
+    );
   });
 
   it.each([

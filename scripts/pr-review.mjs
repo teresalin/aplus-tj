@@ -53,19 +53,28 @@ export function report({
   const lines = [];
   let open = false;
 
+  // The same rule as merge-approved.yml: one reviewer has to have reviewed all
+  // of it. CodeRabbit's check also passes when it is out of credit, and
+  // Sourcery's after a push only covers its old findings and security.
   const reviewed = (name) =>
-    checks.some((c) => c.name === name && c.conclusion === "success");
-  // Each reviewer does a full review, so one is enough.
+    checks.some((c) => c.name === name && c.conclusion === "success") &&
+    (name === "CodeRabbit"
+      ? checks.some((c) => c.name === name && c.output?.title === "Finished")
+      : reviews.some(
+          (r) =>
+            r.user?.login === "sourcery-ai[bot]" &&
+            r.commit_id === sha &&
+            r.body?.includes("Sourcery assessment"),
+        ));
   const covered = REVIEWER_CHECKS.some(reviewed);
   if (!covered) open = true;
   for (const name of REVIEWER_CHECKS) {
-    // Skipped, paused and rate-limited reviews complete without a success.
     const review = checks.find((c) => c.name === name);
     const label = reviewed(name)
       ? ""
       : covered
-        ? "COVERED BY THE OTHER REVIEWER, not reviewed by "
-        : "NOT REVIEWED by ";
+        ? "COVERED BY THE OTHER REVIEWER, not fully reviewed by "
+        : "NOT FULLY REVIEWED by ";
     lines.push(
       `${label}${name}: ${review?.output?.title ?? review?.conclusion ?? "not started"}`,
     );

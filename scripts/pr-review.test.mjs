@@ -19,6 +19,13 @@ const check = (name, conclusion, status = "completed") => ({
   conclusion,
   status,
   html_url: "url",
+  output: { title: "Finished" },
+});
+const full = (commit_id) => ({
+  user: { login: "sourcery-ai[bot]", type: "Bot" },
+  state: "COMMENTED",
+  commit_id,
+  body: "### Sourcery assessment\n\n**Fine.**",
 });
 const reviewed = [
   check("CodeRabbit", "success"),
@@ -66,6 +73,13 @@ it("is clean only when reviewed, passing and mergeable", () => {
   }
 });
 
+it("isn't clean when a passing check wasn't a full review", () => {
+  const ci = check("checks", "success");
+  const output = run({ checks: [reviewed[1], ci], reviews: [full("old")] });
+  expect(output).toContain("NOT FULLY REVIEWED by Sourcery review");
+  expect(output).not.toContain("CLEAN");
+});
+
 it("reports once one reviewer and every check are done", () => {
   const ci = check("checks", "success");
   expect(canReport([reviewed[1], ci])).toBe(true);
@@ -75,15 +89,20 @@ it("reports once one reviewer and every check are done", () => {
 
 it("accepts one review when the other reviewer is out of credit", () => {
   const ci = check("checks", "success");
+  const rateLimited = {
+    ...reviewed[0],
+    output: { title: "Review rate limited" },
+  };
   for (const checks of [
+    [rateLimited, reviewed[1], ci],
     [reviewed[0], check("Sourcery review", "skipped"), ci],
     [check("CodeRabbit", "skipped"), reviewed[1], ci],
     [check("CodeRabbit", "timed_out"), reviewed[1], ci],
     [reviewed[1], ci],
   ]) {
-    const output = run({ checks });
+    const output = run({ checks, reviews: [full("new")] });
     expect(output).toContain("COVERED BY THE OTHER REVIEWER");
-    expect(output).toContain("CLEAN");
+    expect(output).not.toMatch(/NOT FULLY REVIEWED|FAILED CHECK/);
   }
 });
 

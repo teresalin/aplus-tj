@@ -1,5 +1,5 @@
-# Merges a pull request once CI passes and every reviewer that could review it
-# has. One is enough when the other is out of credit or doesn't answer.
+# Merges a pull request once CI passes and at least one reviewer has reviewed
+# all of it, up to the latest commit.
 # See "Agent review" in the README.
 name: Merge approved
 
@@ -32,8 +32,9 @@ jobs:
     steps:
       - id: wait
         run: |
+          # Its check also passes when it is out of credit. Only the title differs.
           for try in {1..40}; do
-            state=$(gh api "repos/$GH_REPO/commits/$SHA/check-runs?check_name=CodeRabbit" --jq '[.check_runs[] | select(.app.slug == "coderabbitai")] | max_by(.id) // empty | .conclusion // "running"')
+            state=$(gh api "repos/$GH_REPO/commits/$SHA/check-runs?check_name=CodeRabbit" --jq '[.check_runs[] | select(.app.slug == "coderabbitai")] | max_by(.id) // empty | if .conclusion == "success" and .output.title != "Finished" then "not reviewed" else .conclusion // "running" end')
             [ -z "$state" ] || [ "$state" = running ] || break
             sleep 30
           done
@@ -86,8 +87,9 @@ jobs:
           [ "$(gh api "$pr" --jq '.merged')" != true ] || { echo "Already merged."; exit 0; }
 
           # The newest run of a reviewer's check, or nothing if it never started.
+          # CodeRabbit's also passes when it is out of credit. Only the title differs.
           review() {
-            gh api "repos/$GH_REPO/commits/$SHA/check-runs?check_name=$1" --jq "[.check_runs[] | select(.app.slug == \"$2\")] | max_by(.id) // empty | .conclusion // \"running\""
+            gh api "repos/$GH_REPO/commits/$SHA/check-runs?check_name=$1" --jq "[.check_runs[] | select(.app.slug == \"$2\")] | max_by(.id) // empty | if .conclusion == \"success\" and .app.slug == \"coderabbitai\" and .output.title != \"Finished\" then \"not reviewed\" else .conclusion // \"running\" end"
           }
 
           # Sourcery may still be reviewing.
@@ -137,9 +139,14 @@ jobs:
               running | failure | action_required) stop "a review is '$state'." ;;
             esac
           done
-          # One review is enough when the other reviewer is out of credit, was
-          # skipped, timed out or never started.
-          [ -n "$REVIEW" ] || [ "$sourcery" = success ] || stop "no reviewer has reviewed this commit."
+          # One reviewer has to have reviewed the whole PR. CodeRabbit reviews all
+          # of it once, then everything pushed since its last review. Sourcery's
+          # check after a push only covers its old findings and security, so it
+          # needs a full review of this very commit, which has an assessment.
+          if [ -z "$REVIEW" ] || [ "$coderabbit" != success ]; then
+            full=$(gh api --paginate "$pr/reviews" --jq ".[] | select(.user.login == \"sourcery-ai[bot]\" and .commit_id == \"$SHA\") | .body // \"\" | select(contains(\"Sourcery assessment\")) | \"full\"")
+            [ "$sourcery" = success ] && [ -n "$full" ] || stop "no reviewer has reviewed all of it, up to the latest commit."
+          fi
 
           # Sourcery's check passes even when it left smaller findings.
           open=$(gh api graphql --paginate -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" -F pr="$PR" -f query='
