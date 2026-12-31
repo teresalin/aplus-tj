@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { CreateStudentSchema, UpdateStudentSchema } from "./schema";
+import {
+  CreateStudentSchema,
+  UpdateEnrollmentSchema,
+  UpdateStudentSchema,
+} from "./schema";
 
 const validStudent = {
   name: "Chen Alice",
@@ -99,5 +103,25 @@ describe("UpdateStudentSchema", () => {
   it("allows clearing the departure date with null", () => {
     const dates = { admissionDate: "2025-01-01", departureDate: null };
     expect(UpdateStudentSchema.parse(dates).departureDate).toBeNull();
+  });
+});
+
+describe("UpdateEnrollmentSchema", () => {
+  const accepts = (startDate: unknown, endDate: unknown) =>
+    UpdateEnrollmentSchema.safeParse({ startDate, endDate }).success;
+
+  it("reads dates as UTC midnight and keeps a null last day", () => {
+    expect(
+      UpdateEnrollmentSchema.parse({ startDate: "2026-02-01", endDate: null }),
+    ).toEqual({ startDate: new Date("2026-02-01T00:00:00Z"), endDate: null });
+  });
+
+  it("rejects times, impossible dates and a last day before the first", () => {
+    expect(accepts("2026-02-01", "2026-02-01")).toBe(true);
+    expect(accepts("2026-02-01", "2026-01-31")).toBe(false);
+    expect(accepts("2026-02-01T08:00:00+08:00", null)).toBe(false);
+    expect(accepts("2026-02-30", null)).toBe(false);
+    // A missing last day must not reopen an ended enrollment.
+    expect(accepts("2026-02-01", undefined)).toBe(false);
   });
 });
