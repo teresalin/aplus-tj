@@ -4,11 +4,10 @@ import type { Gender } from "@prisma/client";
 import type React from "react";
 import { DatePicker } from "@mui/x-date-pickers";
 import type { Dayjs } from "dayjs";
-import Grid from "@mui/material/Grid";
 import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
 
+import FormSection, { fullRowSx } from "@/components/FormSection";
 import { fromPickerDate } from "@/lib/dates";
 
 export interface ParentFormValues {
@@ -57,107 +56,78 @@ export default function ParentFormFields({
 
   return (
     <>
-      <Typography variant="body2" display="block" gutterBottom>
-        Basic Information
-      </Typography>
-      <Grid container direction="row" spacing={{ xs: 0, sm: 1 }}>
-        <Grid item xs={12} sm={6}>
-          <TextField
-            fullWidth
-            required
-            id="name"
-            name="name"
-            label="Full Name"
-            type="text"
-            variant="outlined"
-            margin="dense"
-            value={parent.name}
-            onChange={(e) => handleInputChange("name", e.target.value)}
-          />
-        </Grid>
-        <Grid item xs={12} sm={6}>
-          <TextField
-            fullWidth
-            id="englishName"
-            name="englishName"
-            label="English Name"
-            type="text"
-            variant="outlined"
-            margin="dense"
-            value={parent.preferredName}
-            onChange={(e) => handleInputChange("preferredName", e.target.value)}
-          />
-        </Grid>
-      </Grid>
-      <DatePicker
-        label="Date of Birth"
-        format="YYYY-MM-DD"
-        value={parent.dateOfBirth}
-        onChange={(date) => handleInputChange("dateOfBirth", date)}
-        sx={{ marginTop: "8px", marginBottom: "4px", width: "100%" }}
-        slotProps={{
-          textField: {
-            required: true,
-          },
-        }}
-      />
-      <TextField
-        fullWidth
-        required
-        id="gender"
-        name="gender"
-        label="Select a gender"
-        margin="dense"
-        select
-        value={parent.gender}
-        onChange={(e) => handleInputChange("gender", e.target.value as Gender)}
-      >
-        <MenuItem value="Male">Male</MenuItem>
-        <MenuItem value="Female">Female</MenuItem>
-        <MenuItem value="Other">Other</MenuItem>
-      </TextField>
-      <TextField
-        fullWidth
-        multiline
-        id="notes"
-        name="notes"
-        label="Notes"
-        maxRows={3}
-        type="text"
-        variant="outlined"
-        margin="dense"
-        placeholder="Hobbies, nicknames, etc."
-        InputLabelProps={{ shrink: true }}
-        value={parent.notes}
-        onChange={(e) => handleInputChange("notes", e.target.value)}
-      />
-      <Typography variant="body2" display="block" gutterBottom>
-        Contact Information
-      </Typography>
-      <TextField
-        fullWidth
-        required
-        id="email"
-        name="email"
-        label="Email Address"
-        type="email"
-        variant="outlined"
-        margin="dense"
-        value={parent.email}
-        onChange={(e) => handleInputChange("email", e.target.value)}
-      />
-      <TextField
-        fullWidth
-        required
-        id="phone"
-        name="phone"
-        label="Phone Number"
-        type="tel"
-        variant="outlined"
-        margin="dense"
-        value={parent.phone}
-        onChange={(e) => handleInputChange("phone", e.target.value)}
-      />
+      <FormSection title="Basic information">
+        <TextField
+          required
+          id="name"
+          name="name"
+          label="Full name"
+          value={parent.name}
+          onChange={(e) => handleInputChange("name", e.target.value)}
+        />
+        <TextField
+          id="englishName"
+          name="englishName"
+          label="English name"
+          value={parent.preferredName}
+          onChange={(e) => handleInputChange("preferredName", e.target.value)}
+        />
+        <DatePicker
+          label="Date of birth"
+          format="YYYY-MM-DD"
+          value={parent.dateOfBirth}
+          onChange={(date) => handleInputChange("dateOfBirth", date)}
+          slotProps={{ textField: { required: true } }}
+        />
+        <TextField
+          select
+          required
+          id="gender"
+          name="gender"
+          label="Gender"
+          value={parent.gender}
+          onChange={(e) =>
+            handleInputChange("gender", e.target.value as Gender)
+          }
+        >
+          <MenuItem value="Male">Male</MenuItem>
+          <MenuItem value="Female">Female</MenuItem>
+          <MenuItem value="Other">Other</MenuItem>
+        </TextField>
+        <TextField
+          multiline
+          minRows={2}
+          maxRows={4}
+          placeholder="Hobbies, nicknames, etc."
+          InputLabelProps={{ shrink: true }}
+          sx={fullRowSx}
+          id="notes"
+          name="notes"
+          label="Notes"
+          value={parent.notes}
+          onChange={(e) => handleInputChange("notes", e.target.value)}
+        />
+      </FormSection>
+      <FormSection title="Contact">
+        <TextField
+          required
+          type="email"
+          id="email"
+          name="email"
+          label="Email"
+          value={parent.email}
+          onChange={(e) => handleInputChange("email", e.target.value)}
+        />
+        <TextField
+          required
+          type="tel"
+          id="phone"
+          name="phone"
+          label="Phone"
+          value={parent.phone}
+          onChange={(e) => handleInputChange("phone", e.target.value)}
+        />
+      </FormSection>
     </>
   );
 }

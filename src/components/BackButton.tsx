@@ -1,25 +1,27 @@
 "use client";
 
-import ArrowBackIosIcon from "@mui/icons-material/ArrowBackIos";
-import Box from "@mui/material/Box";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Button from "@mui/material/Button";
 import Link from "next/link";
 
-export default function BackButton({ href }: { href: string }) {
+/** Links back to the list a detail page belongs to. */
+export default function BackButton({
+  href,
+  label,
+}: {
+  href: string;
+  label: string;
+}) {
   return (
-    <Box mt={-1} mb={2}>
-      <Button
-        component={Link}
-        href={href}
-        startIcon={<ArrowBackIosIcon />}
-        sx={{
-          "&:hover": {
-            backgroundColor: "transparent",
-          },
-        }}
-      >
-        Back
-      </Button>
-    </Box>
+    <Button
+      component={Link}
+      href={href}
+      color="inherit"
+      size="small"
+      startIcon={<ArrowBackIcon />}
+      sx={{ color: "text.secondary", ml: -1, mb: 1, px: 1 }}
+    >
+      {label}
+    </Button>
   );
 }

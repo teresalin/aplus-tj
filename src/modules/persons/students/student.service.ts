@@ -18,6 +18,10 @@ export class StudentService {
     });
   }
 
+  async countActive() {
+    return await prisma.student.count({ where: { person: { active: true } } });
+  }
+
   /** All of a student's class enrollments, most recent first. */
   async getEnrollments(id: string) {
     return await prisma.classStudent.findMany({

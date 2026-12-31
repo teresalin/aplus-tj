@@ -25,7 +25,6 @@ A Plus keeps that information in one database behind a staff-only web interface:
 **Still in progress:**
 
 - Billing pages are placeholders, and changing a student's class enrollment isn't implemented yet.
-- The dashboard and the schedule calendar show sample data.
 
 There is no public demo deployment or screenshots in the repository yet.
 
@@ -152,7 +151,7 @@ Claude and Codex write pull requests; [CodeRabbit](https://docs.coderabbit.ai) a
 2. The agent that pushed waits for the reviews, fixes what they find and pushes again until they are clean. [`AGENTS.md`](AGENTS.md) tells it how, so this works on any machine. It also holds the review guidelines, and has the agent show you Sourcery's assessment when Sourcery asks for a person.
 3. When CodeRabbit approves, [`merge-approved.yml`](.github/workflows/merge-approved.yml) runs CI again, waits for Sourcery and merges. When CodeRabbit can't review, a full review from Sourcery starts the same steps. At least one reviewer must have reviewed the whole pull request, up to its latest commit. If CodeRabbit is out of credit, that takes a full review from Sourcery, which `@sourcery-ai review` starts; its automatic check after a push isn't one. To prevent merging, leave the pull request as a draft.
 
-A person has to merge when neither reviewer has reviewed all of it, up to the latest commit, when a reviewer's check failed, when Sourcery says it needs a human reviewer, when a review thread is still open, when the pull request changes `.github/` or the reviewers' instructions, when a reviewer wrote some of its commits, when CodeRabbit first asked for changes on the same commit it approved, when its target branch was changed, or when someone without access to the repository commented on it. The same goes if the target branch or the pull request gets new commits while CI runs, or if CodeRabbit's approval is withdrawn. Pull requests from forks are never merged automatically.
+While neither reviewer has reviewed all of it, up to the latest commit, it waits: ask for a full review as in step 1. A person has to merge when a reviewer's check failed, when Sourcery says it needs a human reviewer, when a review thread is still open, when the pull request changes `.github/` or the reviewers' instructions, when a reviewer wrote some of its commits, when CodeRabbit first asked for changes on the same commit it approved, when its target branch was changed, or when someone without access to the repository commented on it. The same goes if the target branch or the pull request gets new commits while CI runs, or if CodeRabbit's approval is withdrawn. Pull requests from forks are never merged automatically.
 
 ## Engineering decisions
 
@@ -165,6 +164,5 @@ A person has to merge when neither reviewer has reviewed all of it, up to the la
 
 - **Billing:** tuition records and payments. The database tables exist; the UI is still a placeholder.
 - **Enrollment:** enrolling students in, and removing them from, classes from the student page.
-- **Real data** on the dashboard and schedule calendar, driven by class sessions.
 - **Upgrade** to Next.js 16 and ESLint 9. Next.js 15 gets security fixes only [until January 31, 2027](https://nextjs.org/support-policy).
 - **End-to-end tests** (for example Playwright) for the main create/edit flows, plus screenshots or a demo deployment.

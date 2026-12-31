@@ -19,7 +19,10 @@ export class AssignmentService {
   async getAll(filter: AssignmentFilter = "all"): Promise<Assignment[]> {
     const assignments = await prisma.assignment.findMany({
       where: {
-        classAssignments: { some: {} },
+        // Nothing is due any more for a class that has closed.
+        classAssignments: {
+          some: filter === "upcoming" ? { class: { active: true } } : {},
+        },
         dueDate: dueDateFilter(filter),
       },
       include: assignmentInclude,

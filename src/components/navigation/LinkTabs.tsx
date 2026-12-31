@@ -24,7 +24,11 @@ export default function LinkTabs({ tabs, ariaLabel, value }: LinkTabsProps) {
     value ?? tabs.find((tab) => pathname.startsWith(tab.href))?.href ?? false;
 
   return (
-    <Tabs value={selected} aria-label={ariaLabel}>
+    <Tabs
+      value={selected}
+      aria-label={ariaLabel}
+      sx={{ mb: 2.5, borderBottom: 1, borderColor: "divider" }}
+    >
       {tabs.map((tab) => (
         <Tab
           key={tab.href}

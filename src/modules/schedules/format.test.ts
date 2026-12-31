@@ -10,7 +10,7 @@ describe("formatScheduleDays", () => {
         { dayOfWeek: "Monday" },
         { dayOfWeek: "Wednesday" },
       ]),
-    ).toBe("MWF");
+    ).toBe("Mon, Wed, Fri");
   });
 
   it("is empty when nothing is scheduled", () => {

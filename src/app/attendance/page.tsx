@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
-import Card from "@mui/material/Card";
-import Grid from "@mui/material/Grid";
+import Button from "@mui/material/Button";
+import PageIcon from "@mui/icons-material/EventAvailableOutlined";
 import Link from "next/link";
-import Paper from "@mui/material/Paper";
-import Typography from "@mui/material/Typography";
 
+import EmptyState from "@/components/EmptyState";
+import PageHeader from "@/components/layout/PageHeader";
+import LinkCard, { CardGrid } from "@/components/LinkCard";
 import { requirePageAccess } from "@/lib/authz";
 import { classService } from "@/modules/classes/class.service";
 
@@ -16,25 +17,31 @@ export default async function AttendancePage() {
 
   return (
     <>
-      {/* Use Grid here for margin and padding consistency with other pages */}
-      <Grid container>
-        <Typography variant="h6" gutterBottom>
-          Attendance
-        </Typography>
-      </Grid>
-
+      <PageHeader
+        title="Attendance"
+        description="Choose a class to see its attendance, week by week."
+      />
       {classes.length === 0 ? (
-        <Card variant="outlined" sx={{ mt: 2, p: 2 }}>
-          No student attendance records.
-        </Card>
+        <EmptyState
+          icon={<PageIcon />}
+          title="No classes yet"
+          description="Add a class first, then come back here."
+          action={
+            <Button component={Link} href="/classes" variant="outlined">
+              Go to classes
+            </Button>
+          }
+        />
       ) : (
-        classes.map((row) => (
-          <Link href={`/attendance/${row.id}`} key={row.id}>
-            <Paper sx={{ my: 2, p: 2 }}>
-              <Typography>{row.name}</Typography>
-            </Paper>
-          </Link>
-        ))
+        <CardGrid>
+          {classes.map((row) => (
+            <LinkCard
+              key={row.id}
+              href={`/attendance/${row.id}`}
+              title={row.name}
+            />
+          ))}
+        </CardGrid>
       )}
     </>
   );

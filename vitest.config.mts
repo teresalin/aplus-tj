@@ -11,7 +11,10 @@ export default defineConfig({
       ),
     },
   },
+  esbuild: { jsx: "automatic" },
   test: {
+    // Node can't load these packages' extensionless imports by itself.
+    server: { deps: { inline: [/@mui/, /[\\/]next[\\/]/] } },
     environment: "node",
     // Claude Code keeps other branches' worktrees there.
     exclude: [...configDefaults.exclude, ".claude/**"],

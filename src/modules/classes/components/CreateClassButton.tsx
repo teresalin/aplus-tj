@@ -1,6 +1,6 @@
 "use client";
 
-import AddBoxIcon from "@mui/icons-material/AddBox";
+import AddIcon from "@mui/icons-material/Add";
 import Button from "@mui/material/Button";
 import React from "react";
 
@@ -39,16 +39,15 @@ export default function CreateClassButton({
   return (
     <>
       <Button
-        variant="text"
-        color="primary"
-        startIcon={<AddBoxIcon />}
+        variant="contained"
+        startIcon={<AddIcon />}
         onClick={() => setOpen(true)}
       >
-        Add Class
+        Add class
       </Button>
       <FormDialog
         open={open}
-        title="New Class"
+        title="New class"
         initialValues={emptyClassFormValues}
         canSubmit={isClassFormValid}
         onClose={() => setOpen(false)}

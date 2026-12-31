@@ -1,40 +1,17 @@
 "use client";
 
 import { GridColDef, GridColumnVisibilityModel } from "@mui/x-data-grid";
-import ArrowBackIosIcon from "@mui/icons-material/ArrowBackIos";
-import ArrowForwardIosIcon from "@mui/icons-material/ArrowForwardIos";
-import Chip from "@mui/material/Chip";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import IconButton from "@mui/material/IconButton";
 import Link from "next/link";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
+import StatusChip from "@/components/StatusChip";
+import { formatDate } from "@/lib/dates";
 import BaseDataGrid from "@/components/DataGrid";
-import {
-  addWeeks,
-  type AttendanceRow,
-  type AttendanceStatus,
-} from "@/modules/attendance";
-
-const chipColors: Record<
-  AttendanceStatus,
-  { backgroundColor: string; color: string }
-> = {
-  Present: { backgroundColor: "#bef0cc", color: "#507b67" },
-  Absent: { backgroundColor: "#f9e8e8", color: "#9f3d49" },
-};
-
-function renderChip(status: AttendanceStatus | undefined) {
-  if (!status) return null;
-  return (
-    <Chip
-      label={status}
-      size="small"
-      sx={{ height: "20px", width: 0.8 }}
-      style={chipColors[status]}
-    />
-  );
-}
+import { addWeeks, type AttendanceRow } from "@/modules/attendance";
 
 const initialColumnVisibilityModel: GridColumnVisibilityModel = {
   id: false,
@@ -55,10 +32,13 @@ export default function WeeklyAttendanceGrid({
     ...dates.map(
       (date): GridColDef<AttendanceRow> => ({
         field: date,
-        headerName: date,
+        headerName: formatDate(date, "ddd, MMM D"),
         width: 130,
         valueGetter: (_value, row) => row.attendance[date],
-        renderCell: ({ row }) => renderChip(row.attendance[date]),
+        renderCell: ({ row }) => {
+          const status = row.attendance[date];
+          return status && <StatusChip status={status} />;
+        },
       }),
     ),
   ];
@@ -68,25 +48,20 @@ export default function WeeklyAttendanceGrid({
 
   return (
     <>
-      <Stack direction="row" alignItems="center" spacing={1}>
+      <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1.5 }}>
         <IconButton
-          aria-label="previous week"
-          size="small"
+          aria-label="Previous week"
           component={Link}
           href={weekHref(-1)}
         >
-          <ArrowBackIosIcon fontSize="inherit" />
+          <ChevronLeftIcon />
         </IconButton>
-        <Typography variant="overline">
-          {dates[0]} - {dates[6]}
+        <Typography sx={{ fontWeight: 600 }}>
+          {formatDate(dates[0], "MMM D")} –{" "}
+          {formatDate(dates[6], "MMM D, YYYY")}
         </Typography>
-        <IconButton
-          aria-label="next week"
-          size="small"
-          component={Link}
-          href={weekHref(1)}
-        >
-          <ArrowForwardIosIcon fontSize="inherit" />
+        <IconButton aria-label="Next week" component={Link} href={weekHref(1)}>
+          <ChevronRightIcon />
         </IconButton>
       </Stack>
       <BaseDataGrid

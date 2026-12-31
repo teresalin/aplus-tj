@@ -1,7 +1,7 @@
 "use client";
 
 import Button from "@mui/material/Button";
-import EditIcon from "@mui/icons-material/Edit";
+import EditIcon from "@mui/icons-material/EditOutlined";
 import React from "react";
 
 import FormDialog from "@/components/FormDialog";
@@ -37,8 +37,7 @@ export default function EditStudentButton({
   return (
     <>
       <Button
-        variant="text"
-        color="primary"
+        variant="outlined"
         startIcon={<EditIcon />}
         onClick={() => setOpen(true)}
       >
@@ -46,7 +45,7 @@ export default function EditStudentButton({
       </Button>
       <FormDialog
         open={open}
-        title="Update Student"
+        title="Edit student"
         initialValues={toStudentFormValues(student)}
         onClose={() => setOpen(false)}
         onSubmit={handleUpdateStudent}

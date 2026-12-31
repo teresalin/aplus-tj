@@ -2,16 +2,11 @@
 
 import type { Gender } from "@prisma/client";
 import { DatePicker } from "@mui/x-date-pickers";
-import Box from "@mui/material/Box";
 import type { Dayjs } from "dayjs";
-import FormControl from "@mui/material/FormControl";
-import Grid from "@mui/material/Grid";
-import InputLabel from "@mui/material/InputLabel";
 import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
 import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
 
+import FormSection, { fullRowSx } from "@/components/FormSection";
 import { fromPickerDate, toPickerDate } from "@/lib/dates";
 import type { Staff } from "@/modules/persons/staffs";
 import type { Role } from "@/modules/roles";
@@ -99,159 +94,103 @@ const StaffFormFields = ({
 
   return (
     <>
-      <Box>
-        <Typography variant="body2" display="block" gutterBottom>
-          Basic Information
-        </Typography>
+      <FormSection title="Basic information">
         <TextField
+          required
+          sx={fullRowSx}
           id="name"
           name="name"
-          label="Full Name"
-          margin="dense"
-          required
-          type="text"
-          fullWidth
-          variant="outlined"
+          label="Full name"
           value={name}
           onChange={(e) => handleInputChange("name", e.target.value)}
         />
         <DatePicker
-          label="Date of Birth"
+          label="Date of birth"
           format="YYYY-MM-DD"
           value={dateOfBirth}
           onChange={(date) => handleInputChange("dateOfBirth", date)}
-          sx={{ marginTop: "16px", width: "100%" }}
-          slotProps={{
-            textField: {
-              required: true,
-            },
-          }}
+          slotProps={{ textField: { required: true } }}
         />
-        <Box mt="4px">
-          <TextField
-            fullWidth
-            required
-            id="gender"
-            name="gender"
-            label="Select a gender"
-            margin="normal"
-            select
-            value={gender}
-            onChange={(e) =>
-              handleInputChange("gender", e.target.value as Gender)
-            }
-          >
-            <MenuItem value="Male">Male</MenuItem>
-            <MenuItem value="Female">Female</MenuItem>
-            <MenuItem value="Other">Other</MenuItem>
-          </TextField>
-        </Box>
-        <Box mt="4px">
-          <TextField
-            multiline
-            margin="dense"
-            id="notes"
-            name="notes"
-            label="Notes"
-            type="text"
-            fullWidth
-            maxRows={3}
-            variant="outlined"
-            placeholder="Hobbies, nicknames, etc."
-            InputLabelProps={{ shrink: true }}
-            value={notes}
-            onChange={(e) => handleInputChange("notes", e.target.value)}
-          />
-        </Box>
-      </Box>
-      <Box mt="16px">
-        <Typography variant="body2" display="block" gutterBottom>
-          Contact Information
-        </Typography>
+        <TextField
+          select
+          required
+          id="gender"
+          name="gender"
+          label="Gender"
+          value={gender}
+          onChange={(e) =>
+            handleInputChange("gender", e.target.value as Gender)
+          }
+        >
+          <MenuItem value="Male">Male</MenuItem>
+          <MenuItem value="Female">Female</MenuItem>
+          <MenuItem value="Other">Other</MenuItem>
+        </TextField>
+        <TextField
+          multiline
+          minRows={2}
+          maxRows={4}
+          placeholder="Hobbies, nicknames, etc."
+          InputLabelProps={{ shrink: true }}
+          sx={fullRowSx}
+          id="notes"
+          name="notes"
+          label="Notes"
+          value={notes}
+          onChange={(e) => handleInputChange("notes", e.target.value)}
+        />
+      </FormSection>
+      <FormSection title="Contact">
         <TextField
           required
-          margin="dense"
+          type="email"
           id="email"
           name="email"
-          label="Email Address"
-          type="email"
-          fullWidth
-          variant="outlined"
+          label="Email"
           value={email}
           onChange={(e) => handleInputChange("email", e.target.value)}
         />
-        <Box mt="8px">
-          <TextField
-            required
-            margin="dense"
-            id="phone"
-            name="phone"
-            label="Phone Number"
-            type="tel"
-            fullWidth
-            variant="outlined"
-            value={phone}
-            onChange={(e) => handleInputChange("phone", e.target.value)}
-          />
-        </Box>
-      </Box>
-      <Box mt="16px">
-        <Typography variant="body2" display="block" gutterBottom>
-          Role
-        </Typography>
-        <Box mt="8px">
-          <FormControl fullWidth>
-            <InputLabel id="role-select-label">Select a role</InputLabel>
-            <Select
-              fullWidth
-              required
-              variant="outlined"
-              id="role"
-              name="role"
-              label={"Select a role"}
-              labelId="role-select-label"
-              value={roleId}
-              onChange={(e) => handleInputChange("roleId", e.target.value)}
-            >
-              {roles.map((role) => (
-                <MenuItem key={role.id} value={role.id}>
-                  {role.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Box>
-      </Box>
-      <Box mt="20px">
-        <Typography variant="body2" display="block" gutterBottom>
-          Enrollment Period
-        </Typography>
-        <Box mt="8px">
-          <Grid container direction="row" spacing={1}>
-            <Grid item xs={6}>
-              <DatePicker
-                label="Hire Date"
-                format="YYYY-MM-DD"
-                value={hireDate}
-                onChange={(date) => handleInputChange("hireDate", date)}
-                slotProps={{
-                  textField: {
-                    required: true,
-                  },
-                }}
-              />
-            </Grid>
-            <Grid item xs={6}>
-              <DatePicker
-                label="Leave Date"
-                format="YYYY-MM-DD"
-                value={leaveDate}
-                onChange={(date) => handleInputChange("leaveDate", date)}
-              />
-            </Grid>
-          </Grid>
-        </Box>
-      </Box>
+        <TextField
+          required
+          type="tel"
+          id="phone"
+          name="phone"
+          label="Phone"
+          value={phone}
+          onChange={(e) => handleInputChange("phone", e.target.value)}
+        />
+      </FormSection>
+      <FormSection title="Employment">
+        <TextField
+          select
+          required
+          sx={fullRowSx}
+          id="role"
+          name="role"
+          label="Role"
+          value={roleId}
+          onChange={(e) => handleInputChange("roleId", e.target.value)}
+        >
+          {roles.map((role) => (
+            <MenuItem key={role.id} value={role.id}>
+              {role.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        <DatePicker
+          label="Hire date"
+          format="YYYY-MM-DD"
+          value={hireDate}
+          onChange={(date) => handleInputChange("hireDate", date)}
+          slotProps={{ textField: { required: true } }}
+        />
+        <DatePicker
+          label="Leave date"
+          format="YYYY-MM-DD"
+          value={leaveDate}
+          onChange={(date) => handleInputChange("leaveDate", date)}
+        />
+      </FormSection>
     </>
   );
 };

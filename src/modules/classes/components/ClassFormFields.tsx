@@ -4,17 +4,14 @@ import { TimePicker } from "@mui/x-date-pickers";
 import Box from "@mui/material/Box";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import dayjs, { Dayjs } from "dayjs";
-import FormControl from "@mui/material/FormControl";
 import FormControlLabel from "@mui/material/FormControlLabel";
-import Grid from "@mui/material/Grid";
-import InputLabel from "@mui/material/InputLabel";
 import MenuItem from "@mui/material/MenuItem";
 import React from "react";
-import Select from "@mui/material/Select";
 import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 
+import FormSection, { fullRowSx } from "@/components/FormSection";
 import { daysOfWeek, type DayOfWeek } from "@/constants";
 import type { Grade } from "@/modules/grades";
 import type { StaffOption } from "@/modules/persons/staffs";
@@ -148,158 +145,121 @@ const ClassFormFields = ({
 
   return (
     <>
-      <Box>
-        <Typography variant="body2" display="block" gutterBottom>
-          Class Information
-        </Typography>
+      <FormSection title="Class">
         <TextField
           required
-          margin="dense"
+          sx={fullRowSx}
           id="name"
           name="name"
           label="Name"
-          type="text"
           value={name}
-          fullWidth
-          variant="outlined"
           onChange={(e) => handleInputChange("name", e.target.value)}
         />
-        <Box mt="16px">
-          <FormControl fullWidth>
-            <InputLabel id="grade-select-label">Select a grade</InputLabel>
-            <Select
-              fullWidth
-              required
-              variant="outlined"
-              id="grade"
-              name="grade"
-              label={"Select a grade"}
-              labelId="grade-select-label"
-              margin="dense"
-              value={gradeId}
-              onChange={(e) => handleInputChange("gradeId", e.target.value)}
-            >
-              {grades.map((grade) => (
-                <MenuItem key={grade.id} value={grade.id}>
-                  {grade.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+        <TextField
+          select
+          required
+          id="grade"
+          name="grade"
+          label="Grade"
+          value={gradeId}
+          onChange={(e) => handleInputChange("gradeId", e.target.value)}
+        >
+          {grades.map((grade) => (
+            <MenuItem key={grade.id} value={grade.id}>
+              {grade.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          select
+          required
+          id="teacher"
+          name="teacher"
+          label="Teacher"
+          value={teacherId}
+          onChange={(e) => handleInputChange("teacherId", e.target.value)}
+        >
+          {teachers.map((teacher) => (
+            <MenuItem key={teacher.id} value={teacher.id}>
+              {teacher.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        {/* Not type="number": MUI advises against it, as scrolling can change the value unnoticed. */}
+        <TextField
+          required
+          inputProps={{ inputMode: "numeric" }}
+          error={!!errors.capacity}
+          helperText={errors.capacity}
+          id="capacity"
+          name="capacity"
+          label="Student capacity"
+          value={capacity}
+          onChange={(e) => handleInputChange("capacity", e.target.value)}
+        />
+      </FormSection>
+      <FormSection title="Weekly schedule">
+        <Box sx={fullRowSx}>
+          {daysOfWeek.map((day) => {
+            const schedule = findSchedule(day);
+            return (
+              <Box
+                key={day}
+                sx={{
+                  display: "grid",
+                  alignItems: "center",
+                  gap: 1.5,
+                  minHeight: 56,
+                  py: 0.75,
+                  gridTemplateColumns: { xs: "1fr 1fr", sm: "150px 1fr 1fr" },
+                }}
+              >
+                <FormControlLabel
+                  sx={{ gridColumn: { xs: "1 / -1", sm: "auto" } }}
+                  control={
+                    <Switch
+                      required={schedules.length === 0}
+                      checked={!!schedule}
+                      onChange={() => handleSwitchChange(day)}
+                    />
+                  }
+                  label={day}
+                />
+                {schedule && (
+                  <>
+                    {/* TODO store these times as timestamptz */}
+                    <TimePicker
+                      label="Starts"
+                      value={toPickerTime(schedule.startTime)}
+                      onChange={(newValue) =>
+                        handleTimeChange("startTime", day, newValue)
+                      }
+                      slotProps={{
+                        textField: { size: "small", required: true },
+                      }}
+                    />
+                    <TimePicker
+                      label="Ends"
+                      value={toPickerTime(schedule.endTime)}
+                      onChange={(newValue) =>
+                        handleTimeChange("endTime", day, newValue)
+                      }
+                      slotProps={{
+                        textField: { size: "small", required: true },
+                      }}
+                    />
+                  </>
+                )}
+              </Box>
+            );
+          })}
+          {errors.schedules && (
+            <Typography variant="body2" color="error">
+              {errors.schedules}
+            </Typography>
+          )}
         </Box>
-        <Box mt="20px">
-          <FormControl fullWidth>
-            <InputLabel id="teacher-select-label">Select a teacher</InputLabel>
-            <Select
-              fullWidth
-              required
-              variant="outlined"
-              id="teacher"
-              name="teacher"
-              label={"Select a teacher"}
-              labelId="teacher-select-label"
-              margin="dense"
-              value={teacherId}
-              onChange={(e) => handleInputChange("teacherId", e.target.value)}
-            >
-              {teachers.map((teacher) => (
-                <MenuItem key={teacher.id} value={teacher.id}>
-                  {teacher.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        </Box>
-        <Box mt="12px">
-          <TextField
-            required
-            margin="dense"
-            id="capacity"
-            name="capacity"
-            label="Student Capacity"
-            // MUI: We do not recommend using type="number" with a Text Field due to potential usability issues:
-            // it allows certain non-numeric characters ('e', '+', '-', '.') and silently discards others
-            // the functionality of scrolling to increment/decrement the number can cause accidental and hard-to-notice changes
-            // type="number"
-            placeholder="Enter a number"
-            fullWidth
-            variant="outlined"
-            value={capacity}
-            onChange={(e) => handleInputChange("capacity", e.target.value)}
-            error={!!errors.capacity}
-            helperText={errors.capacity}
-          />
-        </Box>
-      </Box>
-      <Box mt="16px">
-        <Typography variant="body2" display="block" gutterBottom>
-          Class Schedule
-        </Typography>
-        {daysOfWeek.map((day) => {
-          const schedule = findSchedule(day);
-          return (
-            <Box key={day} my={1}>
-              <Grid container item spacing={1} alignItems="center">
-                <Grid item xs={12} md={4}>
-                  <FormControlLabel
-                    control={
-                      <Switch
-                        required={schedules.length === 0}
-                        checked={!!schedule}
-                        onChange={() => handleSwitchChange(day)}
-                      />
-                    }
-                    label={day}
-                  />
-                </Grid>
-                <Grid item xs={12} md={4}>
-                  <TimePicker
-                    label="Start Time"
-                    slotProps={{
-                      textField: {
-                        size: "small",
-                        required: !!schedule,
-                      },
-                    }}
-                    value={toPickerTime(schedule?.startTime)}
-                    onChange={(newValue) =>
-                      handleTimeChange("startTime", day, newValue)
-                    }
-                  />
-                </Grid>
-                <Grid item xs={12} md={4}>
-                  {/* TODO store these times as timestamptz */}
-                  <TimePicker
-                    label="End Time"
-                    slotProps={{
-                      textField: {
-                        size: "small",
-                      },
-                    }}
-                    value={toPickerTime(schedule?.endTime)}
-                    onChange={(newValue) =>
-                      handleTimeChange("endTime", day, newValue)
-                    }
-                  />
-                </Grid>
-              </Grid>
-            </Box>
-          );
-        })}
-        {errors.schedules && (
-          <Typography
-            color="error"
-            // Note: probably want to remove this in the future since it is not good practice
-            sx={{
-              fontSize: "0.75em",
-              letterSpacing: "0.03333em",
-              fontWeight: "400",
-            }}
-          >
-            {errors.schedules}
-          </Typography>
-        )}
-      </Box>
+      </FormSection>
     </>
   );
 };

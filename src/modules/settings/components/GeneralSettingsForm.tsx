@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Box, Typography, TextField, Button } from "@mui/material";
 
+import Section from "@/components/Section";
 import { useSnackbar } from "@/components/feedback/SnackbarProvider";
 import { apiRequest, getErrorMessage } from "@/lib/api/client";
 
@@ -42,17 +43,14 @@ function CreateByNameForm({
   };
 
   return (
-    <Box component="section" mt={4}>
-      <Typography variant="h6" gutterBottom>
-        {title}
-      </Typography>
+    <Section title={title}>
       <Box
         component="form"
         onSubmit={handleSubmit}
         display="flex"
         flexDirection="column"
+        alignItems="flex-start"
         gap={2}
-        maxWidth={400}
       >
         <TextField
           label={label}
@@ -69,22 +67,24 @@ function CreateByNameForm({
           {loading ? "Adding…" : title}
         </Button>
       </Box>
-    </Box>
+    </Section>
   );
 }
 
 export default function GeneralSettingsForm() {
   return (
-    <Box>
+    <Box
+      sx={{ display: "grid", gap: 2, gridTemplateColumns: { md: "1fr 1fr" } }}
+    >
       <CreateByNameForm
-        title="Add Grade"
-        label="Grade Name"
+        title="Add grade"
+        label="Grade name"
         endpoint="/api/grades"
         successMessage="Grade added successfully!"
       />
       <CreateByNameForm
-        title="Add Role"
-        label="Role Name"
+        title="Add role"
+        label="Role name"
         endpoint="/api/persons/roles"
         successMessage="Role added successfully!"
       />

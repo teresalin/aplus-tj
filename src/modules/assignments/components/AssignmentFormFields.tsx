@@ -1,14 +1,11 @@
 "use client";
 
 import { DatePicker } from "@mui/x-date-pickers";
-import Box from "@mui/material/Box";
 import type { Dayjs } from "dayjs";
-import FormControl from "@mui/material/FormControl";
-import InputLabel from "@mui/material/InputLabel";
 import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
 import TextField from "@mui/material/TextField";
 
+import FormSection, { fullRowSx } from "@/components/FormSection";
 import { fromPickerDate, toPickerDate } from "@/lib/dates";
 import type { Assignment } from "@/modules/assignments";
 import type { ClassOption } from "@/modules/classes";
@@ -67,70 +64,50 @@ const AssignmentFormFields = ({
   };
 
   return (
-    <>
+    <FormSection>
       <TextField
-        fullWidth
         required
+        sx={fullRowSx}
         id="name"
         name="name"
-        label="Assignment Name"
-        type="text"
-        variant="outlined"
-        margin="dense"
+        label="Assignment name"
         value={name}
         onChange={(e) => handleInputChange("name", e.target.value)}
       />
+      <TextField
+        select
+        required
+        id="class"
+        name="class"
+        label="Class"
+        value={classId}
+        onChange={(e) => handleInputChange("classId", e.target.value)}
+      >
+        {classes.map((item) => (
+          <MenuItem key={item.id} value={item.id}>
+            {item.name}
+          </MenuItem>
+        ))}
+      </TextField>
       <DatePicker
-        label="Due Date"
+        label="Due date"
         format="YYYY-MM-DD"
         value={dueDate}
         onChange={(date) => handleInputChange("dueDate", date)}
-        sx={{ marginTop: "16px", width: "100%" }}
-        slotProps={{
-          textField: {
-            required: true,
-          },
-        }}
+        slotProps={{ textField: { required: true } }}
       />
-      <Box mt="20px">
-        <FormControl fullWidth>
-          <InputLabel id="class-select-label">Assign to a class</InputLabel>
-          <Select
-            fullWidth
-            required
-            variant="outlined"
-            id="class"
-            name="class"
-            label={"Assign to a class"}
-            labelId="class-select-label"
-            margin="dense"
-            value={classId}
-            onChange={(e) => handleInputChange("classId", e.target.value)}
-          >
-            {classes.map((item) => (
-              <MenuItem key={item.id} value={item.id}>
-                {item.name}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-      </Box>
-      <Box mt="12px">
-        <TextField
-          fullWidth
-          id="description"
-          name="description"
-          label="Description"
-          type="text"
-          variant="outlined"
-          margin="dense"
-          value={description}
-          onChange={(e) => handleInputChange("description", e.target.value)}
-          multiline
-          maxRows={3}
-        />
-      </Box>
-    </>
+      <TextField
+        multiline
+        minRows={2}
+        maxRows={4}
+        sx={fullRowSx}
+        id="description"
+        name="description"
+        label="Description"
+        value={description}
+        onChange={(e) => handleInputChange("description", e.target.value)}
+      />
+    </FormSection>
   );
 };
 

@@ -25,8 +25,8 @@ export default async function StudentLayout({
 
   return (
     <div>
-      <BackButton href="/persons/students" />
-      <LinkTabs tabs={tabs} ariaLabel="Students Tabs" />
+      <BackButton href="/persons/students" label="Students" />
+      <LinkTabs tabs={tabs} ariaLabel="Students sections" />
       {children}
     </div>
   );
