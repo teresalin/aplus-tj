@@ -144,6 +144,23 @@ npm start            # Serve the production build
 
 GitHub Actions runs the type check, lint, tests, and build on every push to `main` and on pull requests.
 
+### Agent review
+
+Once CI passes on a pull request, an AI agent that didn't write it reviews it ([`pr-agents.yml`](.github/workflows/pr-agents.yml)):
+
+| Written by | Reviewed by | Fixes made by |
+| ---------- | ----------- | ------------- |
+| Claude     | Codex       | Claude        |
+| Codex      | Claude      | Codex         |
+| A person   | Codex       | Claude        |
+
+If the reviewer finds problems, the other agent fixes them and CI and the review run again, for up to three rounds. An approved pull request is merged automatically.
+
+- **Authorship** comes from commit trailers, `claude/` and `codex/` branch names, bot accounts and the PR description. If none of these say, the run stops and asks for a `by-claude`, `by-codex` or `by-human` label.
+- **A person has to step in** when both agents wrote part of the PR, when three rounds weren't enough, or to merge changes to `.github/`.
+- **To keep the agents away,** leave the pull request as a draft. Pull requests from forks only get CI.
+- **Setup:** add the repository secrets `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`.
+
 ## Engineering decisions
 
 - **Route handlers for writes instead of Server Actions.** In Next.js 13.5, Server Actions are still experimental. Route handlers are stable, give the app an explicit HTTP API with real status codes, and keep authorization and validation in one obvious place per endpoint.
