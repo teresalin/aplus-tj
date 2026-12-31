@@ -102,6 +102,52 @@ describe("EnrollmentService.update", () => {
     await expect(change("2026-01-01")).rejects.toThrow("full");
   });
 
+  it("shortens one of two overlapping enrollments, but can't extend it", async () => {
+    tx.classStudent.findMany.mockResolvedValue([
+      enrolled("alice", "2026-03-01"),
+    ]);
+    tx.classStudent.findFirst.mockResolvedValue(
+      enrolled("alice", "2026-01-01"),
+    );
+    await change("2026-01-01", "2026-06-15");
+    expect(tx.classStudent.update).toHaveBeenCalledTimes(1);
+    await expect(change("2025-12-01", "2026-06-15")).rejects.toThrow(
+      "already enrolled",
+    );
+  });
+
+  it("compares older rows that start at a time of day by their day", async () => {
+    setClass(1);
+    tx.classStudent.findMany.mockResolvedValue([enrolled("bob", "2026-01-01")]);
+    tx.classStudent.findFirst.mockResolvedValue(
+      enrolled("alice", "2026-06-15T08:00:00Z"),
+    );
+    await change("2026-06-15", "2026-06-15");
+    expect(tx.classStudent.update).toHaveBeenCalledTimes(1);
+
+    setClass(null);
+    tx.classStudent.findMany.mockResolvedValue([
+      enrolled("alice", "2026-06-20T08:00:00Z"),
+    ]);
+    await expect(change("2026-06-10", "2026-06-20")).rejects.toThrow(
+      "already enrolled",
+    );
+  });
+
+  it("changes only the student's own enrollment, compared with the others", async () => {
+    tx.classStudent.findFirst.mockResolvedValue(
+      enrolled("alice", "2026-01-01"),
+    );
+    await change("2026-01-01", "2026-06-15");
+    for (const [{ where }] of tx.classStudent.findFirst.mock.calls) {
+      expect(where).toEqual({ id: "alice-enrollment", studentId: "alice" });
+    }
+    expect(tx.classStudent.findMany.mock.calls[0][0].where).toEqual({
+      classId: "class",
+      id: { not: "alice-enrollment" },
+    });
+  });
+
   it("refuses dates that leave out recorded attendance", async () => {
     tx.classStudent.findFirst.mockResolvedValue(
       enrolled("alice", "2026-01-01"),
@@ -112,10 +158,16 @@ describe("EnrollmentService.update", () => {
     await expect(change("2026-01-01", "2026-06-09")).rejects.toThrow(
       "2026-06-10",
     );
-    expect(tx.session.findFirst.mock.calls[0][0].where.NOT).toEqual({
-      startTime: {
-        gte: new Date("2026-01-01"),
-        lt: new Date("2026-06-10"),
+    // Only sessions the student attended: absences may be corrected away.
+    expect(tx.session.findFirst.mock.calls[0][0].where).toEqual({
+      classId: "class",
+      attendances: { some: { studentId: "alice" } },
+      startTime: { gte: new Date("2026-01-01") },
+      NOT: {
+        startTime: {
+          gte: new Date("2026-01-01"),
+          lt: new Date("2026-06-10"),
+        },
       },
     });
     expect(tx.classStudent.update).not.toHaveBeenCalled();
@@ -131,6 +183,14 @@ describe("EnrollmentService.delete", () => {
     );
     tx.session.findFirst.mockResolvedValue({ id: "session" });
     await expect(remove()).rejects.toThrow("can't be deleted");
+    expect(tx.session.findFirst.mock.calls[0][0].where).toEqual({
+      classId: "class",
+      startTime: { gte: new Date("2026-01-01") },
+      OR: [
+        { status: "Scheduled", startTime: { lte: new Date() } },
+        { attendances: { some: { studentId: "alice" } } },
+      ],
+    });
     expect(tx.classStudent.delete).not.toHaveBeenCalled();
   });
 

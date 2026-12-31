@@ -2,11 +2,16 @@
 
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import dayjs, { type Dayjs } from "dayjs";
+import Typography from "@mui/material/Typography";
 
-import FormSection from "@/components/FormSection";
+import FormSection, { fullRowSx } from "@/components/FormSection";
 import FormDialog from "@/components/FormDialog";
 import { useApiMutation } from "@/hooks/use-api-mutation";
-import { fromPickerDate, toPickerDate } from "@/lib/dates";
+import {
+  fromPickerDate,
+  isCompletePickerDate,
+  toPickerDate,
+} from "@/lib/dates";
 import type { StudentEnrollment } from "@/modules/persons/students";
 
 export interface EnrollmentDatesValues {
@@ -31,19 +36,32 @@ export function toEnrollmentDatesValues(
   };
 }
 
+export function lastDayHelp(
+  { startDate, endDate }: EnrollmentDatesValues,
+  unenrolling: boolean,
+): string {
+  if (endDate?.isBefore(startDate, "day")) {
+    return "The last day can't be before the first.";
+  }
+  return unenrolling
+    ? "The student stays on the class list through this day."
+    : "Leave blank while the student is still enrolled.";
+}
+
 /** Pickers can hold partial input or dates in the wrong order. */
 export function hasValidDates(
   { startDate, endDate }: EnrollmentDatesValues,
   unenrolling: boolean,
 ): boolean {
-  if (!startDate?.isValid()) return false;
+  if (!isCompletePickerDate(startDate)) return false;
   if (!endDate) return !unenrolling;
-  return endDate.isValid() && !endDate.isBefore(startDate, "day");
+  return isCompletePickerDate(endDate) && !endDate.isBefore(startDate, "day");
 }
 
 interface EnrollmentDatesDialogProps {
   open: boolean;
   onClose: () => void;
+  onSaved: () => void;
   enrollment: StudentEnrollment;
   /** Whether the dialog ends the enrollment, rather than correcting its dates. */
   unenrolling: boolean;
@@ -52,6 +70,7 @@ interface EnrollmentDatesDialogProps {
 export default function EnrollmentDatesDialog({
   open,
   onClose,
+  onSaved,
   enrollment,
   unenrolling,
 }: EnrollmentDatesDialogProps) {
@@ -69,7 +88,7 @@ export default function EnrollmentDatesDialog({
         ? "Student unenrolled successfully"
         : "Enrollment updated successfully",
     });
-    if (saved) onClose();
+    if (saved) onSaved();
   };
 
   return (
@@ -106,12 +125,24 @@ export default function EnrollmentDatesDialog({
               field: { clearable: !unenrolling },
               textField: {
                 required: unenrolling,
-                helperText: unenrolling
-                  ? "The student stays on the class list through this day."
-                  : "Leave blank while the student is still enrolled.",
+                helperText: lastDayHelp(values, unenrolling),
               },
+              // On phones the field has no clear button of its own.
+              ...(!unenrolling && {
+                actionBar: ({ wrapperVariant }) => ({
+                  actions:
+                    wrapperVariant === "mobile"
+                      ? ["clear", "cancel", "accept"]
+                      : [],
+                }),
+              }),
             }}
           />
+          <Typography variant="body2" color="text.secondary" sx={fullRowSx}>
+            The student won&apos;t be counted absent from sessions outside these
+            dates. Dates that leave out a session they attended can&apos;t be
+            saved.
+          </Typography>
         </FormSection>
       )}
     </FormDialog>

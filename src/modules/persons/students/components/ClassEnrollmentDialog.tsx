@@ -7,7 +7,7 @@ import { MenuItem, TextField } from "@mui/material";
 import FormSection from "@/components/FormSection";
 import FormDialog from "@/components/FormDialog";
 import { useApiMutation } from "@/hooks/use-api-mutation";
-import { fromPickerDate } from "@/lib/dates";
+import { fromPickerDate, isCompletePickerDate } from "@/lib/dates";
 import type { ClassOption } from "@/modules/classes";
 
 interface ClassEnrollmentValues {
@@ -49,7 +49,7 @@ export default function ClassEnrollmentDialog({
       open={open}
       title="Enroll in class"
       initialValues={{ classId: "", startDate: dayjs() }}
-      canSubmit={(values) => Boolean(values.startDate?.isValid())}
+      canSubmit={(values) => isCompletePickerDate(values.startDate)}
       onClose={onClose}
       onSubmit={handleEnroll}
     >
@@ -62,7 +62,7 @@ export default function ClassEnrollmentDialog({
             name="classId"
             label="Class"
             helperText={
-              classes.length === 0 && "Already enrolled in every class."
+              classes.length === 0 && "There are no other classes to enroll in."
             }
             value={values.classId}
             onChange={(e) =>

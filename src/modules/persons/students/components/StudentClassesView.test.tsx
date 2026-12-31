@@ -6,6 +6,7 @@ vi.mock("@/hooks/use-api-mutation", () => ({ useApiMutation: () => vi.fn() }));
 
 import {
   hasValidDates,
+  lastDayHelp,
   toEnrollmentDatesValues,
 } from "./EnrollmentDatesDialog";
 import StudentClassesView from "./StudentClassesView";
@@ -57,5 +58,17 @@ describe("enrollment dates form", () => {
     expect(valid(startDate, true)).toBe(true);
     expect(valid(dayjs("2026-01-31"))).toBe(false);
     expect(valid(dayjs("nonsense"))).toBe(false);
+    expect(valid(dayjs("2926-03-01"))).toBe(false);
+    expect(
+      hasValidDates({ startDate: dayjs("1020-02-06"), endDate: null }, false),
+    ).toBe(false);
+  });
+
+  it("explains a last day before the first", () => {
+    const help = (endDate: dayjs.Dayjs | null) =>
+      lastDayHelp({ startDate: dayjs("2026-02-01"), endDate }, false);
+    expect(help(dayjs("2026-01-31"))).toContain("can't be before");
+    expect(help(dayjs("2026-02-01"))).toContain("Leave blank");
+    expect(help(null)).toContain("Leave blank");
   });
 });

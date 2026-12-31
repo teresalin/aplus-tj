@@ -121,6 +121,7 @@ describe("UpdateEnrollmentSchema", () => {
     expect(accepts("2026-02-01", "2026-01-31")).toBe(false);
     expect(accepts("2026-02-01T08:00:00+08:00", null)).toBe(false);
     expect(accepts("2026-02-30", null)).toBe(false);
+    expect(accepts("1020-02-06", null)).toBe(false);
     // A missing last day must not reopen an ended enrollment.
     expect(accepts("2026-02-01", undefined)).toBe(false);
   });

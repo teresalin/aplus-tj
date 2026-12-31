@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isPlausibleYear } from "@/lib/dates";
 import { dateField } from "@/lib/validation";
 import {
   CreatePersonSchema,
@@ -57,6 +58,10 @@ export const UpdateStudentSchema = UpdatePersonSchema.extend({
 
 const enrollmentDate = z.iso
   .date("Use a date in YYYY-MM-DD format")
+  .refine(
+    (value) => isPlausibleYear(Number(value.slice(0, 4))),
+    "Check the year",
+  )
   .transform((value) => new Date(value));
 
 export const CreateEnrollmentSchema = z.object({

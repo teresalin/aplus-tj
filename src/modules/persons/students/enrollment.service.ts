@@ -60,6 +60,11 @@ function startsDuring({ startDate, endDate }: EnrollmentPeriod) {
   };
 }
 
+/** Older rows can start at a time of day, but periods are compared by day. */
+function fromStartOfDay<P extends EnrollmentPeriod>(period: P): P {
+  return { ...period, startDate: startOfUtcDay(period.startDate) };
+}
+
 /**
  * Refuses a period that repeats another enrollment of the student in the class
  * or exceeds the class's capacity. `current` is the enrollment being changed.
@@ -71,12 +76,18 @@ async function assertAvailable(
   period: EnrollmentPeriod,
   current?: EnrollmentPeriod & { id: string },
 ) {
-  const others = await tx.classStudent.findMany({
+  const before = current && fromStartOfDay(current);
+  const rows = await tx.classStudent.findMany({
     where: { classId: cls.id, ...(current && { id: { not: current.id } }) },
     select: { studentId: true, startDate: true, endDate: true },
   });
 
+  const others = rows.map(fromStartOfDay);
+
+  // Shortening one of two enrollments that already overlap must stay possible.
+  const addsDays = !before || !periodCovers(before, period);
   if (
+    addsDays &&
     others.some((e) => e.studentId === studentId && periodsOverlap(e, period))
   ) {
     throw new HttpError(
@@ -95,7 +106,7 @@ async function assertAvailable(
     endDate: period.endDate,
   };
   // An enrollment that takes no new days is fine even in an overfull class.
-  if (current && periodCovers(current, upcoming)) return;
+  if (before && periodCovers(before, upcoming)) return;
   if (peakEnrollment(others, upcoming) >= cls.capacity) {
     throw new HttpError(
       409,
@@ -126,7 +137,8 @@ export class EnrollmentService {
 
   /**
    * Replaces an enrollment's first and last day. Unenrolling sets the last day,
-   * so the enrollment stays as history. Recorded attendance must stay covered.
+   * so the enrollment stays as history. Recorded attendance must stay covered;
+   * absences follow from the dates, so correcting those may drop some.
    */
   async update(studentId: string, id: string, period: UpdateEnrollmentDTO) {
     return await prisma.$transaction(async (tx) => {
@@ -179,7 +191,7 @@ export class EnrollmentService {
       if (met) {
         throw new HttpError(
           409,
-          "The class has met during this enrollment, so it can't be deleted. Set its last day instead.",
+          "The class has met during this enrollment, so it can't be deleted. If the student is leaving, set a last day. If they were never in this class, change the dates to leave out those sessions, then delete it.",
         );
       }
 

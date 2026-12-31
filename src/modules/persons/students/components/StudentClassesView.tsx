@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Box, Button, Stack } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import SchoolIcon from "@mui/icons-material/SchoolOutlined";
@@ -42,6 +42,20 @@ export default function StudentClassesView({
   };
   const closeDialog = () => setOpen(false);
 
+  // Unenrolling and deleting remove the button that a closing dialog would
+  // return the keyboard focus to, so it goes to the enroll button instead.
+  const enrollButton = useRef<HTMLButtonElement>(null);
+  const openerRemoved = useRef(false);
+  useEffect(() => {
+    if (open || !openerRemoved.current) return;
+    openerRemoved.current = false;
+    enrollButton.current?.focus({ preventScroll: true });
+  }, [open]);
+  const closeAfterRemoval = () => {
+    openerRemoved.current = true;
+    closeDialog();
+  };
+
   const openClassIds = new Set(
     enrollments.filter((e) => !e.endDate).map((e) => e.class.id),
   );
@@ -52,13 +66,14 @@ export default function StudentClassesView({
       url: `/api/persons/students/${studentId}/enrollments/${enrollment.id}`,
       successMessage: "Enrollment deleted successfully",
     });
-    if (deleted) closeDialog();
+    if (deleted) closeAfterRemoval();
   };
 
   return (
     <>
       <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 2 }}>
         <Button
+          ref={enrollButton}
           variant="contained"
           startIcon={<AddIcon />}
           onClick={() => showDialog({ type: "enroll" })}
@@ -121,6 +136,7 @@ export default function StudentClassesView({
           key={`${dialog.type}-${dialog.enrollment.id}`}
           open={open}
           onClose={closeDialog}
+          onSaved={dialog.type === "edit" ? closeDialog : closeAfterRemoval}
           enrollment={dialog.enrollment}
           unenrolling={dialog.type === "unenroll"}
         />
