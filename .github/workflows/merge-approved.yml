@@ -96,26 +96,6 @@ jobs:
             [ -z "$sourcery" ] || [ "$sourcery" = running ] || break
             sleep 30
           done
-          case "$sourcery" in
-            success) ;;
-            failure | action_required | running) stop "Sourcery's review is '$sourcery'." ;;
-            # Out of credit, skipped or missing: CodeRabbit's approval is enough.
-            *) [ -n "$REVIEW" ] || stop "no reviewer has reviewed this commit." ;;
-          esac
-
-          # Sourcery's check passes even when it left smaller findings.
-          open=$(gh api graphql --paginate -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" -F pr="$PR" -f query='
-            query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
-              repository(owner: $owner, name: $name) {
-                pullRequest(number: $pr) {
-                  reviewThreads(first: 100, after: $endCursor) {
-                    pageInfo { hasNextPage endCursor }
-                    nodes { isResolved }
-                  }
-                }
-              }
-            }' --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not) | "open"')
-          [ -z "$open" ] || stop "it has open review threads."
 
           files=$(gh api --paginate "$pr/files" --jq '.[] | .filename, .previous_filename // empty')
           # Every file that CodeRabbit or Sourcery reads instructions from.
@@ -130,11 +110,6 @@ jobs:
             stop "a reviewer wrote part of this PR, so its review doesn't count."
           fi
 
-          # A dismissed review no longer says what it was, so it counts too.
-          objections=$(gh api --paginate "$pr/reviews" --jq '.[] | select(.user.login == "coderabbitai[bot]" and (.state | IN("CHANGES_REQUESTED", "DISMISSED"))) | .commit_id')
-          if grep -qx "$SHA" <<<"$objections"; then
-            stop "CodeRabbit asked for changes on this same commit, or one of its reviews of it was dismissed."
-          fi
           # Anyone can comment on a public repo. CodeRabbit's approve command isn't
           # documented as needing write access, and it can also act on comments
           # that don't mention it, so any outside comment counts.
@@ -153,13 +128,8 @@ jobs:
           live=$(gh api "repos/$GH_REPO/git/ref/heads/$BASE" --jq '.object.sha')
           [ "$tested" = "$live $SHA" ] || stop "$BASE or this PR changed after CI tested it."
 
-          # Sourcery's check passes even when it asks for a person. It may not repeat that
-          # after a push, so its latest assessment counts, whichever commit it is on.
-          # shortcut: matches Sourcery's wording, update it if they reword it.
-          assessments=$(gh api --paginate "$pr/reviews" --jq '.[] | select(.user.login == "sourcery-ai[bot]") | .body // "" | select(contains("Sourcery assessment")) | test("needs a human reviewer"; "i")')
-          [ "$(tail -n 1 <<<"$assessments")" != true ] || stop "Sourcery says it needs a human reviewer."
-
-          # Either reviewer may have started late, or again.
+          # From here on, what the reviews say. It's read last, and their checks
+          # first, because a reviewer posts its findings before its check completes.
           coderabbit=$(review CodeRabbit coderabbitai)
           sourcery=$(review Sourcery%20review sourcery-ai)
           for state in "$coderabbit" "$sourcery"; do
@@ -167,6 +137,35 @@ jobs:
               running | failure | action_required) stop "a review is '$state'." ;;
             esac
           done
+          # One review is enough when the other reviewer is out of credit, was
+          # skipped, timed out or never started.
+          [ -n "$REVIEW" ] || [ "$sourcery" = success ] || stop "no reviewer has reviewed this commit."
+
+          # Sourcery's check passes even when it left smaller findings.
+          open=$(gh api graphql --paginate -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" -F pr="$PR" -f query='
+            query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $pr) {
+                  reviewThreads(first: 100, after: $endCursor) {
+                    pageInfo { hasNextPage endCursor }
+                    nodes { isResolved }
+                  }
+                }
+              }
+            }' --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not) | "open"')
+          [ -z "$open" ] || stop "it has open review threads."
+
+          # A dismissed review no longer says what it was, so it counts too.
+          objections=$(gh api --paginate "$pr/reviews" --jq '.[] | select(.user.login == "coderabbitai[bot]" and (.state | IN("CHANGES_REQUESTED", "DISMISSED"))) | .commit_id')
+          if grep -qx "$SHA" <<<"$objections"; then
+            stop "CodeRabbit asked for changes on this same commit, or one of its reviews of it was dismissed."
+          fi
+
+          # Sourcery's check passes even when it asks for a person. It may not repeat that
+          # after a push, so its latest assessment counts, whichever commit it is on.
+          # shortcut: matches Sourcery's wording, update it if they reword it.
+          assessments=$(gh api --paginate "$pr/reviews" --jq '.[] | select(.user.login == "sourcery-ai[bot]") | .body // "" | select(contains("Sourcery assessment")) | test("needs a human reviewer"; "i")')
+          [ "$(tail -n 1 <<<"$assessments")" != true ] || stop "Sourcery says it needs a human reviewer."
 
           # Refuses if anything was pushed after the review.
           gh pr merge "$PR" --merge --match-head-commit "$SHA"

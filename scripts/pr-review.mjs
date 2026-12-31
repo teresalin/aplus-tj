@@ -33,6 +33,11 @@ const clean = (body) =>
     .replace(/\n\s*\n+/g, "\n\n")
     .trim();
 
+// One reviewer is enough to report. The other may be out of credit.
+export const canReport = (checks) =>
+  REVIEWER_CHECKS.some((name) => checks.some((c) => c.name === name)) &&
+  checks.every((c) => c.status === "completed");
+
 // `messages` are the PR's commit messages, which name the findings they fixed.
 // `stops` are the reasons merge-approved.yml gave for leaving the merge.
 export function report({
@@ -76,11 +81,12 @@ export function report({
   }
   for (const c of checks) {
     if (c.name === "merge" && stops.length) continue;
-    if (
-      ["failure", "timed_out", "cancelled", "action_required"].includes(
-        c.conclusion,
-      )
-    ) {
+    const failures = ["failure", "action_required"];
+    // A reviewer that didn't finish is listed above as not having reviewed.
+    if (!REVIEWER_CHECKS.includes(c.name)) {
+      failures.push("timed_out", "cancelled");
+    }
+    if (failures.includes(c.conclusion)) {
       open = true;
       lines.push(`FAILED CHECK ${c.name}: ${c.html_url}`);
     }
@@ -230,10 +236,7 @@ async function main() {
     const missing = REVIEWER_CHECKS.filter(
       (name) => !checks.some((c) => c.name === name),
     );
-    if (
-      missing.length < REVIEWER_CHECKS.length &&
-      checks.every((c) => c.status === "completed")
-    ) {
+    if (canReport(checks)) {
       pr = await api(`pulls/${number}`);
       // GitHub doesn't run CI on a conflict, and works out conflicts late.
       if (pr.merged) break;

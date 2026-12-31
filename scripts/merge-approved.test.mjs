@@ -27,7 +27,11 @@ for query; do :; done
 case "$*" in
   *graphql*) name=threads ;;
   *check_name=CodeRabbit*) name=coderabbit ;;
-  *check_name=Sourcery*) name=sourcery ;;
+  *check_name=Sourcery*)
+    name=sourcery
+    # The answer to every request after the first, if it changed.
+    [ -f "$(dirname "$0")/asked" ] && [ -f "$(dirname "$0")/rerun.json" ] && name=rerun
+    touch "$(dirname "$0")/asked" ;;
   */files*) name=files ;;
   */pulls/1/commits*) name=commits ;;
   */reviews/9*) name=approval ;;
@@ -138,6 +142,7 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
       "a Sourcery review has no text",
       { reviews: [bot("sourcery-ai", null), approved] },
     ],
+    ["Sourcery timed out", { sourcery: sourcery("timed_out") }],
     ["Sourcery is out of credit", { sourcery: sourcery("skipped") }],
     [
       "a failed review was run again",
@@ -175,6 +180,8 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
     const neither = merge({ reviews, sourcery: sourcery("skipped") }, "");
     expect(neither).toContain("no reviewer has reviewed");
     expect(neither).not.toContain("MERGED");
+    const rerun = sourcery("success", "skipped");
+    expect(merge({ reviews, rerun }, "")).toContain("no reviewer has reviewed");
     // CodeRabbit objected before it ran out.
     const objection = bot("coderabbitai", "", "head", "CHANGES_REQUESTED");
     expect(merge({ reviews: [objection] }, "")).toContain("asked for changes");

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { report } from "./pr-review.mjs";
+import { canReport, report } from "./pr-review.mjs";
 
 const bot = { login: "coderabbitai[bot]", type: "Bot" };
 const person = { login: "someone", type: "User" };
@@ -66,11 +66,19 @@ it("is clean only when reviewed, passing and mergeable", () => {
   }
 });
 
+it("reports once one reviewer and every check are done", () => {
+  const ci = check("checks", "success");
+  expect(canReport([reviewed[1], ci])).toBe(true);
+  expect(canReport([ci])).toBe(false);
+  expect(canReport([reviewed[1], check("checks", null, "queued")])).toBe(false);
+});
+
 it("accepts one review when the other reviewer is out of credit", () => {
   const ci = check("checks", "success");
   for (const checks of [
     [reviewed[0], check("Sourcery review", "skipped"), ci],
     [check("CodeRabbit", "skipped"), reviewed[1], ci],
+    [check("CodeRabbit", "timed_out"), reviewed[1], ci],
     [reviewed[1], ci],
   ]) {
     const output = run({ checks });
