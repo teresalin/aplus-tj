@@ -64,7 +64,12 @@ export function report({ sha, comments, reviews, messages, checks, pr }) {
   // A finding on lines outside the diff appears only in the review's own text.
   for (const r of reviews) {
     const body = clean(r.body);
-    if (r.commit_id !== sha || r.state === "APPROVED" || !body || !trusted(r)) {
+    if (
+      r.commit_id !== sha ||
+      ["APPROVED", "DISMISSED"].includes(r.state) ||
+      !body ||
+      !trusted(r)
+    ) {
       continue;
     }
     open = true;
@@ -137,9 +142,10 @@ async function main() {
     throw new Error("Push this branch first.");
   }
   const owner = REPO.split("/")[0];
-  const [found] = await api(
+  const matches = await api(
     `pulls?head=${owner}:${encodeURIComponent(branch)}&state=all`,
   );
+  const found = matches.find((p) => p.state === "open") ?? matches[0];
   if (!found) {
     throw new Error(`No pull request for ${branch}. Forks aren't supported.`);
   }

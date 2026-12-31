@@ -73,4 +73,5 @@ it("reports findings that are only in a review's text", () => {
   expect(withState("COMMENTED")).toContain("Outside the diff");
   expect(withState("COMMENTED")).not.toContain("CLEAN");
   expect(withState("APPROVED")).toContain("CLEAN");
+  expect(withState("DISMISSED")).toContain("CLEAN");
 });
