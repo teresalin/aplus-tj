@@ -2,3 +2,22 @@
 reviews:
   auto_approvals:
     enabled: true
+  # The rules both reviewers share are in AGENTS.md; Sourcery's are in SOURCERY.md.
+  path_instructions:
+    - path: "**"
+      instructions: |
+        Sourcery also reviews this pull request, for security, complexity and tests in the changed code.
+        Look hardest at what needs the rest of the repository: callers, types, queries and pages that the change breaks or leaves behind, and behavior that no longer matches the README or the code's own comments.
+        Still report any serious bug you see, whatever its kind.
+    - path: "src/app/api/**"
+      instructions: |
+        Follow each request from the middleware to the database. Check the role, the validation, the status codes, and that the client code calling the route still matches it.
+    - path: "src/modules/**/*.service.ts"
+      instructions: |
+        Look for related writes outside a transaction, checks that a concurrent request can invalidate before the write, queries inside loops, and personal data selected but not needed.
+    - path: "prisma/**"
+      instructions: |
+        Check that schema.prisma and the migrations agree, that a migration works on a database that already has rows, and that no data is lost. Flag any edit to a migration that is already on main.
+    - path: ".github/workflows/**"
+      instructions: |
+        Look for untrusted input in shell commands, permissions wider than the job needs, and any way for a pull request to merge without both reviews and CI.

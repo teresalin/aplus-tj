@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 const REPO = "teresalin/aplus-tj";
-const REVIEWER_CHECK = "CodeRabbit";
+const REVIEWER_CHECKS = ["CodeRabbit", "Sourcery review"];
 const POLL_MS = 60_000;
 // Agents' commands are often cut off after 10 minutes.
 const GIVE_UP_MS = 9 * 60_000;
@@ -33,13 +33,17 @@ const clean = (body) =>
 // `messages` are the PR's commit messages, which name the findings they fixed.
 export function report({ sha, comments, reviews, messages, checks, pr }) {
   const lines = [];
-  const review = checks.find((c) => c.name === REVIEWER_CHECK);
-  // Skipped, paused and rate-limited reviews complete without a success.
-  const reviewed = review.conclusion === "success";
-  lines.push(
-    `${reviewed ? "" : "NOT REVIEWED by "}${REVIEWER_CHECK}: ${review.output?.title ?? review.conclusion}`,
-  );
-  let open = !reviewed;
+  let open = false;
+
+  for (const name of REVIEWER_CHECKS) {
+    const review = checks.find((c) => c.name === name);
+    // Skipped, paused and rate-limited reviews complete without a success.
+    const reviewed = review.conclusion === "success";
+    if (!reviewed) open = true;
+    lines.push(
+      `${reviewed ? "" : "NOT REVIEWED by "}${name}: ${review.output?.title ?? review.conclusion}`,
+    );
+  }
 
   for (const c of checks) {
     if (
@@ -146,13 +150,15 @@ async function main() {
   let checks;
   for (;;) {
     checks = (await api(`commits/${sha}/check-runs?per_page=100`)).check_runs;
-    const reviewing = checks.some((c) => c.name === REVIEWER_CHECK);
-    if (reviewing && checks.every((c) => c.status === "completed")) break;
+    const missing = REVIEWER_CHECKS.filter(
+      (name) => !checks.some((c) => c.name === name),
+    );
+    if (!missing.length && checks.every((c) => c.status === "completed")) break;
     if (Date.now() - started + POLL_MS > GIVE_UP_MS) {
       console.log(
-        reviewing
-          ? "STILL WAITING: run this again."
-          : `NOT STARTED: ${REVIEWER_CHECK} hasn't picked up this commit.`,
+        missing.length
+          ? `NOT STARTED on this commit: ${missing.join(", ")}`
+          : "STILL WAITING: run this again.",
       );
       return;
     }

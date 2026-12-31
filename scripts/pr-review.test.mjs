@@ -15,13 +15,17 @@ const comment = (overrides) => ({
   ...overrides,
 });
 const check = (name, conclusion) => ({ name, conclusion, html_url: "url" });
+const reviewed = [
+  check("CodeRabbit", "success"),
+  check("Sourcery review", "success"),
+];
 const run = (overrides) =>
   report({
     sha: "new",
     comments: [],
     reviews: [],
     messages: "",
-    checks: [check("CodeRabbit", "success"), check("checks", "success")],
+    checks: [...reviewed, check("checks", "success")],
     pr: { mergeable: true, merged: false, base: { ref: "main" } },
     ...overrides,
   });
@@ -29,8 +33,9 @@ const run = (overrides) =>
 it("is clean only when reviewed, passing and mergeable", () => {
   expect(run()).toContain("CLEAN");
   for (const problem of [
-    { checks: [check("CodeRabbit", "neutral")] },
-    { checks: [check("CodeRabbit", "success"), check("checks", "failure")] },
+    { checks: [reviewed[0], check("Sourcery review", "skipped")] },
+    { checks: [check("CodeRabbit", "neutral"), reviewed[1]] },
+    { checks: [...reviewed, check("checks", "failure")] },
     { pr: { mergeable: false, base: { ref: "main" } } },
     { comments: [comment()] },
   ]) {

@@ -1,4 +1,5 @@
-# Merges a pull request once CodeRabbit approves it and CI passes.
+# Merges a pull request once CodeRabbit approves it, Sourcery has reviewed it
+# and CI passes.
 # See "Agent review" in the README.
 name: Merge approved
 
@@ -26,6 +27,7 @@ jobs:
       contents: write
       pull-requests: write
       actions: write
+      checks: read
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -39,16 +41,38 @@ jobs:
           pr="repos/$GH_REPO/pulls/$PR"
           stop() { echo "::error::Not merging: $1 Check it and merge it yourself."; exit 1; }
 
+          # CodeRabbit's approval starts this, and Sourcery may still be reviewing.
+          for try in {1..40}; do
+            sourcery=$(gh api "repos/$GH_REPO/commits/$SHA/check-runs?check_name=Sourcery%20review" --jq '.check_runs[] | select(.app.slug == "sourcery-ai" and .status == "completed") | .conclusion')
+            [ -z "$sourcery" ] || break
+            sleep 30
+          done
+          [ "$sourcery" = success ] || stop "Sourcery's review is '${sourcery:-missing}', not a success."
+
+          # Sourcery's check passes even when it left smaller findings.
+          open=$(gh api graphql --paginate -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" -F pr="$PR" -f query='
+            query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $pr) {
+                  reviewThreads(first: 100, after: $endCursor) {
+                    pageInfo { hasNextPage endCursor }
+                    nodes { isResolved }
+                  }
+                }
+              }
+            }' --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not) | "open"')
+          [ -z "$open" ] || stop "it has open review threads."
+
           files=$(gh api --paginate "$pr/files" --jq '.[] | .filename, .previous_filename // empty')
-          if grep -qE '^(\.github/|\.coderabbit\.)' <<<"$files"; then
+          if grep -qE '^(\.github/|\.coderabbit)|(^|/)(AGENTS|CLAUDE|SOURCERY)\.md$' <<<"$files"; then
             stop "this PR changes the review rules."
           fi
 
           # GitHub lists at most 250 commits of a PR.
           [ "$(gh api "$pr" --jq '.commits')" -le 250 ] || stop "it has too many commits to check."
           authors=$(gh api --paginate "$pr/commits" --jq '.[] | .author.login // empty')
-          if grep -qix 'coderabbitai\[bot\]' <<<"$authors"; then
-            stop "CodeRabbit wrote part of this PR, so its approval doesn't count."
+          if grep -qixE '(coderabbitai|sourcery-ai)\[bot\]' <<<"$authors"; then
+            stop "a reviewer wrote part of this PR, so its review doesn't count."
           fi
 
           # A dismissed review no longer says what it was, so it counts too.
