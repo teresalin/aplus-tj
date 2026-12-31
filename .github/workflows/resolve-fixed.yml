@@ -23,9 +23,12 @@ jobs:
       OWNER: ${{ github.repository_owner }}
       NAME: ${{ github.event.repository.name }}
       PR: ${{ github.event.pull_request.number }}
+      BEFORE: ${{ github.event.before }}
+      AFTER: ${{ github.event.after }}
     steps:
       - run: |
-          messages=$(gh api --paginate "repos/$GH_REPO/pulls/$PR/commits" --jq '.[].commit.message')
+          # Only this push's commits, so that a thread someone reopens stays open.
+          messages=$(gh api --paginate "repos/$GH_REPO/compare/$BEFORE...$AFTER" --jq '.commits[].commit.message')
           ids=$(sed -nE 's/^Fixes-review-comment: *([0-9]+)[[:space:]]*$/\1/p' <<<"$messages")
           [ -n "$ids" ] || exit 0
 

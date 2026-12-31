@@ -1,26 +1,71 @@
 import { expect, it } from "vitest";
-import { findingsFor } from "./pr-review.mjs";
+import { report } from "./pr-review.mjs";
 
+const bot = { login: "coderabbitai[bot]", type: "Bot" };
+const person = { login: "someone", type: "User" };
 const comment = (overrides) => ({
   id: 1,
   original_commit_id: "new",
-  user: { login: "coderabbitai[bot]", type: "Bot" },
+  user: bot,
   author_association: "NONE",
   path: "src/a.ts",
   line: 3,
   body: "Bug.<!-- hidden -->",
+  html_url: "https://example.test",
   ...overrides,
 });
-const person = { login: "someone", type: "User" };
+const check = (name, conclusion) => ({ name, conclusion, html_url: "url" });
+const run = (overrides) =>
+  report({
+    sha: "new",
+    comments: [],
+    reviews: [],
+    messages: "",
+    checks: [check("CodeRabbit", "success"), check("checks", "success")],
+    pr: { mergeable: true, merged: false, base: { ref: "main" } },
+    ...overrides,
+  });
 
-it("returns findings on the newest commit from bots and trusted people only", () => {
-  const findings = findingsFor("new", [
-    comment(),
-    comment({ id: 2, original_commit_id: "old" }),
-    comment({ id: 3, in_reply_to_id: 1 }),
-    comment({ id: 4, user: person }),
-    comment({ id: 5, user: person, author_association: "OWNER", line: null }),
+it("is clean only when reviewed, passing and mergeable", () => {
+  expect(run()).toContain("CLEAN");
+  for (const problem of [
+    { checks: [check("CodeRabbit", "neutral")] },
+    { checks: [check("CodeRabbit", "success"), check("checks", "failure")] },
+    { pr: { mergeable: false, base: { ref: "main" } } },
+    { comments: [comment()] },
+  ]) {
+    expect(run(problem)).not.toContain("CLEAN");
+  }
+});
+
+it("reports findings from bots and people with access, not outsiders", () => {
+  const output = run({
+    comments: [
+      comment(),
+      comment({ id: 2, in_reply_to_id: 1 }),
+      comment({ id: 3, user: person }),
+      comment({ id: 4, user: person, author_association: "OWNER" }),
+    ],
+  });
+  expect(output.match(/FINDING \d+/g)).toEqual(["FINDING 1", "FINDING 4"]);
+  expect(output).not.toContain("hidden");
+});
+
+it("lists earlier findings until a commit says it fixed them", () => {
+  const comments = [
+    comment({ id: 12, original_commit_id: "old" }),
+    comment({ id: 123, original_commit_id: "old" }),
+  ];
+  const output = run({ comments, messages: "x\n\nFixes-review-comment: 123" });
+  expect(output.match(/not marked fixed: \d+/g)).toEqual([
+    "not marked fixed: 12",
   ]);
-  expect(findings.map((f) => f.id)).toEqual([1, 5]);
-  expect(findings[0]).toMatchObject({ where: "src/a.ts:3", text: "Bug." });
+});
+
+it("reports findings that are only in a review's text", () => {
+  const review = { commit_id: "new", user: bot, body: "Outside the diff" };
+  const withState = (state) => run({ reviews: [{ ...review, state }] });
+  expect(withState("COMMENTED")).toContain("Outside the diff");
+  expect(withState("COMMENTED")).not.toContain("CLEAN");
+  expect(withState("APPROVED")).toContain("CLEAN");
 });

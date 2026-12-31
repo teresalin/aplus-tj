@@ -1,6 +1,6 @@
-// Waits for CI and the reviewers of a pull request's newest commit, then prints
-// what they found. AGENTS.md says what to do with it.
-// Usage: node scripts/pr-review.mjs [PR number]   (default: this branch's PR)
+// Waits for CI and the reviewers of the commit this branch just pushed to its
+// pull request, then prints what they found. AGENTS.md says what to do with it.
+// Usage: node scripts/pr-review.mjs
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
@@ -10,24 +10,83 @@ const POLL_MS = 60_000;
 // Agents' commands are often cut off after 10 minutes.
 const GIVE_UP_MS = 9 * 60_000;
 
-const TRUSTED = ["OWNER", "MEMBER", "COLLABORATOR"];
+// Review bots, and people with access to the repo. Anyone can comment on a
+// public repo, so everyone else is left out.
+const trusted = (item) =>
+  item.user?.type === "Bot" ||
+  ["OWNER", "MEMBER", "COLLABORATOR"].includes(item.author_association);
 
-// Findings on this commit from review bots and people with access to the repo.
-// Anyone can comment on a public repo, so everyone else is left out.
-export function findingsFor(sha, comments) {
-  return comments
-    .filter(
-      (c) =>
-        c.original_commit_id === sha &&
-        !c.in_reply_to_id &&
-        (c.user?.type === "Bot" || TRUSTED.includes(c.author_association)),
+const clean = (body) =>
+  (body ?? "")
+    .replace(
+      /<!-- ai-agent-prompt:start -->[\s\S]*?<!-- ai-agent-prompt:end -->/g,
+      "",
     )
-    .map((c) => ({
-      id: c.id,
-      by: c.user.login,
-      where: `${c.path}:${c.line ?? c.original_line ?? "file"}`,
-      text: c.body.replace(/<!--[\s\S]*?-->/g, "").trim(),
-    }));
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(
+      /<\/?(details|summary|dl|dd|ol|li|sub|h6|br|picture|source|img)\b[^>]*>/g,
+      "",
+    )
+    .replace(/\n\s*\n+/g, "\n\n")
+    .trim();
+
+// `messages` are the PR's commit messages, which name the findings they fixed.
+export function report({ sha, comments, reviews, messages, checks, pr }) {
+  const lines = [];
+  const review = checks.find((c) => c.name === REVIEWER_CHECK);
+  // Skipped, paused and rate-limited reviews complete without a success.
+  const reviewed = review.conclusion === "success";
+  lines.push(
+    `${reviewed ? "" : "NOT REVIEWED by "}${REVIEWER_CHECK}: ${review.output?.title ?? review.conclusion}`,
+  );
+  let open = !reviewed;
+
+  for (const c of checks) {
+    if (
+      ["failure", "timed_out", "cancelled", "action_required"].includes(
+        c.conclusion,
+      )
+    ) {
+      open = true;
+      lines.push(`FAILED CHECK ${c.name}: ${c.html_url}`);
+    }
+  }
+  if (pr.mergeable === false) {
+    open = true;
+    lines.push(`CONFLICT with ${pr.base.ref}`);
+  }
+
+  const roots = comments.filter((c) => !c.in_reply_to_id && trusted(c));
+  // A finding on lines outside the diff appears only in the review's own text.
+  for (const r of reviews) {
+    const body = clean(r.body);
+    if (r.commit_id !== sha || r.state === "APPROVED" || !body || !trusted(r)) {
+      continue;
+    }
+    open = true;
+    lines.push(`REVIEW by ${r.user.login} (${r.state})\n${body}`);
+  }
+
+  const fixed = new Set(
+    [...messages.matchAll(/^Fixes-review-comment: *(\d+)\s*$/gm)].map((m) =>
+      Number(m[1]),
+    ),
+  );
+  for (const c of roots) {
+    const where = `${c.path}:${c.line ?? c.original_line ?? "file"}`;
+    if (c.original_commit_id === sha) {
+      open = true;
+      lines.push(
+        `FINDING ${c.id} by ${c.user.login} at ${where}\n${clean(c.body)}`,
+      );
+    } else if (!fixed.has(c.id)) {
+      lines.push(
+        `EARLIER, not marked fixed: ${c.id} at ${where} ${c.html_url}`,
+      );
+    }
+  }
+  if (!open) lines.push(pr.merged ? "MERGED" : "CLEAN: nothing new to fix.");
+  return lines.join("\n\n");
 }
 
 const run = (command, ...args) =>
@@ -58,20 +117,30 @@ async function main() {
     }
     return response.json();
   };
+  const all = async (path) => {
+    const items = [];
+    for (let page = 1; ; page++) {
+      const batch = await api(`${path}?per_page=100&page=${page}`);
+      items.push(...batch);
+      if (batch.length < 100) return items;
+    }
+  };
 
-  let number = process.argv[2];
-  if (!number) {
-    const branch = run("git", "branch", "--show-current");
-    const owner = REPO.split("/")[0];
-    const [pr] = await api(
-      `pulls?head=${owner}:${encodeURIComponent(branch)}&state=open`,
-    );
-    if (!pr) throw new Error(`No open pull request for ${branch}.`);
-    number = pr.number;
+  // Not the PR's head from the API: that can lag behind a push.
+  const branch = run("git", "branch", "--show-current");
+  const sha = run("git", "rev-parse", "HEAD");
+  if (sha !== run("git", "rev-parse", `origin/${branch}`)) {
+    throw new Error("Push this branch first.");
   }
-
+  const owner = REPO.split("/")[0];
+  const [found] = await api(
+    `pulls?head=${owner}:${encodeURIComponent(branch)}&state=all`,
+  );
+  if (!found) {
+    throw new Error(`No pull request for ${branch}. Forks aren't supported.`);
+  }
+  const number = found.number;
   const started = Date.now();
-  const sha = (await api(`pulls/${number}`)).head.sha;
   console.log(`PR ${number}, commit ${sha.slice(0, 7)}`);
 
   let checks;
@@ -90,35 +159,15 @@ async function main() {
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }
 
-  const comments = [];
-  for (let page = 1; ; page++) {
-    const batch = await api(
-      `pulls/${number}/comments?per_page=100&page=${page}`,
-    );
-    comments.push(...batch);
-    if (batch.length < 100) break;
-  }
-  const findings = findingsFor(sha, comments);
-  const failed = checks.filter((c) =>
-    ["failure", "timed_out", "cancelled", "action_required"].includes(
-      c.conclusion,
-    ),
-  );
-  const review = checks.find((c) => c.name === REVIEWER_CHECK);
   const pr = await api(`pulls/${number}`);
-
-  console.log(
-    `${REVIEWER_CHECK}: ${review.output?.title ?? review.conclusion}`,
+  if (pr.head.sha !== sha) {
+    throw new Error(`PR ${number} is at another commit. Pull, then run again.`);
+  }
+  const [comments, reviews, commits] = await Promise.all(
+    ["comments", "reviews", "commits"].map((x) => all(`pulls/${number}/${x}`)),
   );
-  for (const c of failed)
-    console.log(`\nFAILED CHECK ${c.name}: ${c.html_url}`);
-  for (const f of findings) {
-    console.log(`\nFINDING ${f.id} by ${f.by} at ${f.where}\n${f.text}`);
-  }
-  if (pr.mergeable === false) console.log(`\nCONFLICT with ${pr.base.ref}`);
-  if (!failed.length && !findings.length && pr.mergeable !== false) {
-    console.log(pr.merged ? "\nMERGED" : "\nCLEAN: nothing to fix.");
-  }
+  const messages = commits.map((c) => c.commit.message).join("\n");
+  console.log(report({ sha, comments, reviews, messages, checks, pr }));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
