@@ -11,6 +11,7 @@ This applies to every agent, on every machine. Whenever you open a pull request 
    - `NOT REVIEWED`: fix whatever else it printed. If the reason is a rate limit, wait and request a review as above. Otherwise tell the user.
    - `NO CI RUN`: fix any `CONFLICT` it also printed, because GitHub doesn't run CI on a conflict. Otherwise tell the user.
    - `NEEDS A PERSON TO MERGE`: nothing to fix. Tell the user why, and don't undo a change to get past it.
+   - `SOURCERY WANTS A PERSON`: nothing to fix by itself. Show it to the user as step 5 says.
    - `REVIEW`: a review's own text. If it is only a summary or praise, there is nothing to fix, and with nothing else printed the pull request counts as clean.
    - `EARLIER, not marked fixed`: a finding from a previous round. Make sure it was left on purpose.
    - `CLEAN` or `MERGED`: there is nothing new. Go to step 5.
@@ -24,7 +25,10 @@ This applies to every agent, on every machine. Whenever you open a pull request 
 
    That closes the finding's thread if a bot opened it, and the pull request merges only when every thread is closed. People close their own threads, so tell the user about those. Never add the line for a finding you didn't fix.
 
-5. Tell the user what you fixed, what you left and why, and whether they need to do anything.
+5. Tell the user what you fixed, what you left and why, and whether they need to do anything. The user should never have to open GitHub to read a review. If Sourcery wants a person, put this in your reply, in plain words:
+   - what Sourcery's assessment says, including the risk it names;
+   - every finding that is still open: what it is, how serious, and whether you agree after checking the code;
+   - whether you would merge, and what the user has to decide.
 
 Stop and tell the user instead of pushing again when:
 

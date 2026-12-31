@@ -49,6 +49,12 @@ jobs:
           done
           [ "$sourcery" = success ] || stop "Sourcery's review is '${sourcery:-missing}', not a success."
 
+          # Its check passes even when it asks for a person. It may not repeat that
+          # after a push, so its latest assessment counts, whichever commit it is on.
+          # shortcut: matches Sourcery's wording, update it if they reword it.
+          assessments=$(gh api --paginate "$pr/reviews" --jq '.[] | select(.user.login == "sourcery-ai[bot]") | .body // "" | select(contains("Sourcery assessment")) | test("needs a human reviewer"; "i")')
+          [ "$(tail -n 1 <<<"$assessments")" != true ] || stop "Sourcery says it needs a human reviewer."
+
           # Sourcery's check passes even when it left smaller findings.
           open=$(gh api graphql --paginate -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" -F pr="$PR" -f query='
             query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
