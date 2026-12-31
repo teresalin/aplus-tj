@@ -48,9 +48,14 @@ describe("EnrollmentService.create", () => {
       startDate: new Date(startDate),
     });
 
-  it("refuses an inactive class", async () => {
+  it("refuses a missing student and a missing or inactive class", async () => {
+    tx.student.findUnique.mockResolvedValueOnce(null);
+    await expect(enroll()).rejects.toThrow("Student not found");
+    tx.$queryRaw.mockResolvedValueOnce([]);
+    await expect(enroll()).rejects.toThrow("Class not found");
     setClass(2, false);
     await expect(enroll()).rejects.toThrow("Class not found");
+    expect(tx.classStudent.create).not.toHaveBeenCalled();
   });
 
   it("refuses a student already in the class, but not one coming back", async () => {
@@ -124,6 +129,10 @@ describe("EnrollmentService.update", () => {
     );
     await change("2026-06-15", "2026-06-15");
     expect(tx.classStudent.update).toHaveBeenCalledTimes(1);
+    // A session earlier that day counts as during the enrollment.
+    expect(tx.session.findFirst.mock.calls[0][0].where.startTime.gte).toEqual(
+      new Date("2026-06-15"),
+    );
 
     setClass(null);
     tx.classStudent.findMany.mockResolvedValue([
@@ -201,5 +210,8 @@ describe("EnrollmentService.delete", () => {
     );
     await remove();
     expect(tx.classStudent.delete).toHaveBeenCalledTimes(1);
+    for (const [{ where }] of tx.classStudent.findFirst.mock.calls) {
+      expect(where).toEqual({ id: "alice-enrollment", studentId: "alice" });
+    }
   });
 });

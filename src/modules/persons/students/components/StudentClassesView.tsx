@@ -33,26 +33,31 @@ export default function StudentClassesView({
   classes,
 }: Props) {
   const mutate = useApiMutation();
-  // `dialog` outlives `open` so a closing dialog keeps its content while it animates out.
+  // `dialog` outlives `openDialog` so a closing dialog keeps its content while
+  // it animates out.
   const [dialog, setDialog] = useState<DialogState | null>(null);
-  const [open, setOpen] = useState(false);
+  const [openDialog, setOpenDialog] = useState<DialogState | null>(null);
+  const open = openDialog !== null;
   const showDialog = (next: DialogState) => {
     setDialog(next);
-    setOpen(true);
+    setOpenDialog(next);
   };
-  const closeDialog = () => setOpen(false);
+  // A request can finish after its dialog was cancelled and another one opened,
+  // so this closes only the dialog it was created for.
+  const closeDialog = () =>
+    setOpenDialog((current) => (current === dialog ? null : current));
 
   // Unenrolling and deleting remove the button that a closing dialog would
   // return the keyboard focus to, so it goes to the enroll button instead.
   const enrollButton = useRef<HTMLButtonElement>(null);
-  const openerRemoved = useRef(false);
+  const openerRemovedBy = useRef<DialogState | null>(null);
   useEffect(() => {
-    if (open || !openerRemoved.current) return;
-    openerRemoved.current = false;
+    if (!dialog || openDialog || openerRemovedBy.current !== dialog) return;
+    openerRemovedBy.current = null;
     enrollButton.current?.focus({ preventScroll: true });
-  }, [open]);
+  }, [dialog, openDialog]);
   const closeAfterRemoval = () => {
-    openerRemoved.current = true;
+    openerRemovedBy.current = dialog;
     closeDialog();
   };
 

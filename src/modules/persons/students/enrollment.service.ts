@@ -50,10 +50,10 @@ async function lockEnrollment(
   return { cls, enrollment };
 }
 
-/** Session start times within a period, matching `isEnrolledAt`. */
+/** Session start times on the days of a period, first and last included. */
 function startsDuring({ startDate, endDate }: EnrollmentPeriod) {
   return {
-    gte: startDate,
+    gte: startOfUtcDay(startDate),
     ...(endDate && {
       lt: dayjs.utc(endDate).startOf("day").add(1, "day").toDate(),
     }),

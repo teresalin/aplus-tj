@@ -22,9 +22,12 @@ export function periodCovers(
   );
 }
 
-/** The most students enrolled on any one day of `period`. */
+/**
+ * The most students enrolled on any one day of `period`. Older data can hold
+ * overlapping enrollments of one student, who still takes one place.
+ */
 export function peakEnrollment(
-  enrollments: EnrollmentPeriod[],
+  enrollments: (EnrollmentPeriod & { studentId: string })[],
   period: EnrollmentPeriod,
 ): number {
   const during = enrollments.filter((e) => periodsOverlap(e, period));
@@ -38,9 +41,11 @@ export function peakEnrollment(
   return Math.max(
     ...days.map(
       (day) =>
-        during.filter((e) =>
-          periodsOverlap(e, { startDate: day, endDate: day }),
-        ).length,
+        new Set(
+          during
+            .filter((e) => periodsOverlap(e, { startDate: day, endDate: day }))
+            .map((e) => e.studentId),
+        ).size,
     ),
   );
 }
