@@ -25,6 +25,9 @@ describe("PersonHeader", () => {
         /<p[ >]/,
       ).length;
     expect(paragraphs("Teacher")).toBe(paragraphs() + 1);
+    expect(
+      render(<PersonHeader person={person} subtitle="Teacher" />),
+    ).toContain(">Teacher<");
   });
 
   it("shows contact details only when known", () => {

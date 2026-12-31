@@ -45,6 +45,6 @@ describe("DetailList", () => {
       render(<DetailList items={[{ label: "Phone", value }]} />);
     expect(list(null)).toContain("—");
     expect(list("")).toContain("—");
-    expect(list(0)).not.toContain("—");
+    expect(list(0)).toContain(">0<");
   });
 });
