@@ -58,6 +58,10 @@ export function report({
     );
   }
 
+  if (checks.some((c) => c.status !== "completed")) {
+    open = true;
+    lines.push("STILL WAITING: run this again.");
+  }
   if (!checks.some(isCi)) {
     open = true;
     lines.push("NO CI RUN on this commit.");
@@ -197,6 +201,7 @@ async function main() {
   let checks;
   let pr;
   for (;;) {
+    pr = undefined;
     checks = (await api(`commits/${sha}/check-runs?per_page=100`)).check_runs;
     const missing = REVIEWER_CHECKS.filter(
       (name) => !checks.some((c) => c.name === name),

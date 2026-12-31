@@ -14,7 +14,12 @@ const comment = (overrides) => ({
   html_url: "https://example.test",
   ...overrides,
 });
-const check = (name, conclusion) => ({ name, conclusion, html_url: "url" });
+const check = (name, conclusion, status = "completed") => ({
+  name,
+  conclusion,
+  status,
+  html_url: "url",
+});
 const reviewed = [
   check("CodeRabbit", "success"),
   check("Sourcery review", "success"),
@@ -41,6 +46,7 @@ it("is clean only when reviewed, passing and mergeable", () => {
     { pr: { mergeable: false, base: { ref: "main" } } },
     { pr: { mergeable: null, merged: false, base: { ref: "main" } } },
     { checks: reviewed },
+    { checks: [...reviewed, check("checks", null, "in_progress")] },
     { checks: [...reviewed, check("checks", "skipped")] },
     { comments: [comment()] },
   ]) {
