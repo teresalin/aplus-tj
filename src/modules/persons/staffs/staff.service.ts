@@ -1,5 +1,6 @@
 import "server-only";
 import prisma from "@/lib/prisma";
+import { HttpError } from "@/lib/errors/custom-errors";
 import { staffIncludes } from "./types";
 import type { CreateStaffDTO, UpdateStaffDTO } from "./schema";
 import type { StaffOption, StaffWithClasses } from "./types";
@@ -66,6 +67,14 @@ export class StaffService {
     });
 
     if (!existing) return null;
+
+    // A partial update may send only one of the dates, so check the result.
+    const hireDate = data.hireDate ?? existing.hireDate;
+    const leaveDate =
+      data.leaveDate === undefined ? existing.leaveDate : data.leaveDate;
+    if (leaveDate && leaveDate < hireDate) {
+      throw new HttpError(400, "Leave date must be on or after hire date");
+    }
 
     const staff = await prisma.staff.update({
       where: { id },

@@ -6,9 +6,12 @@ interface RosterStudent {
   person: { name: string };
 }
 
-interface Enrollment {
+interface EnrollmentPeriod {
   startDate: Date;
   endDate: Date | null;
+}
+
+interface Enrollment extends EnrollmentPeriod {
   student: RosterStudent;
 }
 
@@ -17,10 +20,20 @@ const toSessionStudent = (student: RosterStudent): SessionStudent => ({
   name: student.person.name,
 });
 
+/** Whether an enrollment covers a session's date. End dates are inclusive. */
+export function isEnrolledAt(
+  { startDate, endDate }: EnrollmentPeriod,
+  sessionStart: Date,
+): boolean {
+  return (
+    startDate <= sessionStart &&
+    (!endDate || endDate >= startOfUtcDay(sessionStart))
+  );
+}
+
 /**
  * Splits a class roster for one session: students with an attendance record
  * are present; students enrolled on the session's date without one are absent.
- * Enrollment end dates are inclusive.
  */
 export function splitRosterByAttendance(
   sessionStart: Date,
@@ -29,13 +42,11 @@ export function splitRosterByAttendance(
 ): { present: SessionStudent[]; absent: SessionStudent[] } {
   const present = attendees.map(toSessionStudent);
   const presentIds = new Set(present.map((student) => student.id));
-  const sessionDay = startOfUtcDay(sessionStart);
 
   const absent = enrollments
     .filter(
       (enrollment) =>
-        enrollment.startDate <= sessionStart &&
-        (!enrollment.endDate || enrollment.endDate >= sessionDay) &&
+        isEnrolledAt(enrollment, sessionStart) &&
         !presentIds.has(enrollment.student.id),
     )
     .map((enrollment) => toSessionStudent(enrollment.student));

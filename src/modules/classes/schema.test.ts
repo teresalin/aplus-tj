@@ -38,6 +38,17 @@ describe("CreateClassSchema", () => {
     ]);
   });
 
+  it("rejects a schedule that doesn't end after it starts", () => {
+    for (const endTime of ["18:00:00", "00:00:00"]) {
+      expect(
+        failedPaths({
+          ...validClass,
+          schedules: [{ dayOfWeek: "Monday", startTime: "18:00:00", endTime }],
+        }),
+      ).toEqual(["schedules.0.endTime"]);
+    }
+  });
+
   it("requires HH:mm:ss times and a real weekday", () => {
     expect(
       failedPaths({

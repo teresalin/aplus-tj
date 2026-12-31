@@ -48,7 +48,13 @@ export const CreatePersonSchema = z.object({
   notes: z.string().optional(),
 });
 
-export const UpdatePersonSchema = CreatePersonSchema.partial();
+export const UpdatePersonSchema = CreatePersonSchema.extend({
+  // Blank clears the stored name; `undefined` would leave it unchanged.
+  preferredName: z
+    .string()
+    .trim()
+    .transform((v) => v || null),
+}).partial();
 
 export type CreatePersonDTO = z.infer<typeof CreatePersonSchema>;
 export type UpdatePersonDTO = z.infer<typeof UpdatePersonSchema>;

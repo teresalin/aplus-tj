@@ -16,13 +16,11 @@ export const studentIncludes = {
       select: {
         id: true,
         name: true,
-        preferredName: true,
         gender: true,
         phone: true,
         email: true,
         dateOfBirth: true,
         active: true,
-        notes: true,
         createdAt: true,
       },
     },

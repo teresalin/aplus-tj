@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { startOfUtcDay } from "@/lib/dates";
 
 export const ASSIGNMENT_FILTERS = ["all", "upcoming", "past due"] as const;
 
@@ -17,16 +18,19 @@ export function parseAssignmentFilter(
     : "all";
 }
 
-/** The due-date condition for a filter (`undefined` = no condition). */
+/**
+ * The due-date condition for a filter (`undefined` = no condition). An
+ * assignment is past due once its due day is over.
+ */
 export function dueDateFilter(
   filter: AssignmentFilter,
   now: Date = new Date(),
 ): Prisma.DateTimeNullableFilter | undefined {
   switch (filter) {
     case "upcoming":
-      return { gt: now };
+      return { gte: startOfUtcDay(now) };
     case "past due":
-      return { lte: now };
+      return { lt: startOfUtcDay(now) };
     case "all":
       return undefined;
   }
