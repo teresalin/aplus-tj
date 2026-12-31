@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { canReport, report, withoutOldMerges } from "./pr-review.mjs";
+import { canReport, report, withoutOldAttempts } from "./pr-review.mjs";
 
 const bot = { login: "coderabbitai[bot]", type: "Bot" };
 const person = { login: "someone", type: "User" };
@@ -89,14 +89,34 @@ it("says when the only review isn't an approval", () => {
     body: "",
   });
   expect(run({ reviews: [review("APPROVED")] })).not.toContain(reason);
-  expect(run({ reviews: [full("new")] })).not.toContain(reason);
   for (const reviews of [
     [],
     [review("DISMISSED")],
+    [full("new")],
     [review("APPROVED", "old")],
   ]) {
     expect(run({ reviews })).toContain(reason);
   }
+});
+
+it("asks for a review, not a person, when nobody reviewed all of it", () => {
+  const output = run({
+    checks: [
+      reviewed[1],
+      check("checks", "success"),
+      check("merge", "failure"),
+    ],
+    stops: ["no reviewer has reviewed all of it, up to the latest commit."],
+  });
+  expect(output).toContain("NOT FULLY REVIEWED");
+  expect(output).not.toMatch(/NEEDS A PERSON|FAILED CHECK/);
+});
+
+it("drops a failed fallback once a newer run replaced it", () => {
+  const failed = { ...check("fallback", "failure"), id: 1 };
+  const skipped = { ...check("fallback", "skipped"), id: 2 };
+  expect(withoutOldAttempts([failed])).toEqual([failed]);
+  expect(withoutOldAttempts([failed, skipped])).toEqual([skipped]);
 });
 
 it("uses only the newest attempt to merge", () => {
@@ -106,7 +126,7 @@ it("uses only the newest attempt to merge", () => {
     merge(2, "success"),
     merge(3, "skipped"),
   ];
-  expect(withoutOldMerges([failed, reviewed[0], skipped, passed])).toEqual([
+  expect(withoutOldAttempts([failed, reviewed[0], skipped, passed])).toEqual([
     reviewed[0],
     passed,
   ]);

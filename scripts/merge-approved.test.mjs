@@ -22,7 +22,7 @@ const fallbackStep = script("- id: wait", "\n  # Runs again here");
 
 // Stands in for GitHub's CLI: picks the answer by URL and applies --jq to it.
 const GH = `#!/bin/sh
-[ "$1 $2" = "pr merge" ] && { echo MERGED; exit; }
+[ "$*" = "pr merge 1 --merge --match-head-commit head" ] && { echo MERGED; exit; }
 for query; do :; done
 case "$*" in
   *graphql*) name=threads ;;

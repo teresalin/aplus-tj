@@ -38,12 +38,19 @@ export const canReport = (checks) =>
   REVIEWER_CHECKS.some((name) => checks.some((c) => c.name === name)) &&
   checks.every((c) => c.status === "completed");
 
-// Several runs can try to merge the same commit. Only the newest says why not.
-export const withoutOldMerges = (checks) => {
-  const newest = checks
-    .filter((c) => c.name === "merge" && c.conclusion !== "skipped")
-    .sort((a, b) => b.id - a.id)[0];
-  return checks.filter((c) => c.name !== "merge" || c === newest);
+// merge-approved.yml can run several times on a commit. Only the newest result
+// counts. A skipped merge says nothing, but a skipped fallback wasn't needed.
+export const withoutOldAttempts = (checks) => {
+  const newest = (name) =>
+    checks
+      .filter(
+        (c) =>
+          c.name === name && (name !== "merge" || c.conclusion !== "skipped"),
+      )
+      .sort((a, b) => b.id - a.id)[0];
+  return checks.filter(
+    (c) => !["merge", "fallback"].includes(c.name) || c === newest(c.name),
+  );
 };
 
 // `messages` are the PR's commit messages, which name the findings they fixed.
@@ -122,10 +129,9 @@ export function report({
   const outside = [...comments, ...reviews, ...conversation].some(
     (item) => !trusted(item),
   );
-  // Nor on CodeRabbit's review alone when it had doubts, or was dismissed.
+  // Nor when CodeRabbit reviewed it but had doubts, or its approval is gone.
   const unapproved =
     reviewed("CodeRabbit") &&
-    !reviewed("Sourcery review") &&
     !reviews.some(
       (r) =>
         r.user?.login === "coderabbitai[bot]" &&
@@ -133,7 +139,8 @@ export function report({
         r.state === "APPROVED",
     );
   for (const reason of [
-    ...stops,
+    // NOT FULLY REVIEWED already says this, and a person isn't needed for it.
+    ...stops.filter((s) => !s.startsWith("no reviewer has reviewed")),
     ...(unapproved
       ? ["CodeRabbit finished without approving this commit."]
       : []),
@@ -298,7 +305,7 @@ async function main() {
     ].map(all),
   );
   const stops = [];
-  checks = withoutOldMerges(checks);
+  checks = withoutOldAttempts(checks);
   for (const c of checks) {
     if (c.name !== "merge" || c.conclusion !== "failure") continue;
     for (const { message } of await api(`check-runs/${c.id}/annotations`)) {
