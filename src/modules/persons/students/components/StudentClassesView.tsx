@@ -5,26 +5,55 @@ import { Box, Button, Stack } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import SchoolIcon from "@mui/icons-material/SchoolOutlined";
 
+import ConfirmDialog from "@/components/ConfirmDialog";
 import EmptyState from "@/components/EmptyState";
+import RenderMenu from "@/components/grid/RenderMenu";
 import Section, { DetailList } from "@/components/Section";
-import { useSnackbar } from "@/components/feedback/SnackbarProvider";
+import { useApiMutation } from "@/hooks/use-api-mutation";
 import { formatDate } from "@/lib/dates";
 import type { ClassOption } from "@/modules/classes";
 import type { StudentEnrollment } from "@/modules/persons/students";
 import ClassEnrollmentDialog from "./ClassEnrollmentDialog";
+import EnrollmentDatesDialog from "./EnrollmentDatesDialog";
+
+/** The dialog being shown; all but enrolling carry the enrollment they act on. */
+type DialogState =
+  | { type: "enroll" }
+  | { type: "unenroll" | "edit" | "delete"; enrollment: StudentEnrollment };
 
 interface Props {
+  studentId: string;
   enrollments: StudentEnrollment[];
   classes: ClassOption[];
 }
 
-export default function StudentClassesView({ enrollments, classes }: Props) {
-  const notify = useSnackbar();
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+export default function StudentClassesView({
+  studentId,
+  enrollments,
+  classes,
+}: Props) {
+  const mutate = useApiMutation();
+  // `dialog` outlives `open` so a closing dialog keeps its content while it animates out.
+  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [open, setOpen] = useState(false);
+  const showDialog = (next: DialogState) => {
+    setDialog(next);
+    setOpen(true);
+  };
+  const closeDialog = () => setOpen(false);
 
-  // TODO implement enrolling in and unenrolling from classes
-  const notImplemented = () =>
-    notify("Changing class enrollment is not available yet.", "info");
+  const openClassIds = new Set(
+    enrollments.filter((e) => !e.endDate).map((e) => e.class.id),
+  );
+
+  const handleDelete = async (enrollment: StudentEnrollment) => {
+    const deleted = await mutate({
+      method: "DELETE",
+      url: `/api/persons/students/${studentId}/enrollments/${enrollment.id}`,
+      successMessage: "Enrollment deleted successfully",
+    });
+    if (deleted) closeDialog();
+  };
 
   return (
     <>
@@ -32,7 +61,7 @@ export default function StudentClassesView({ enrollments, classes }: Props) {
         <Button
           variant="contained"
           startIcon={<AddIcon />}
-          onClick={() => setIsDialogOpen(true)}
+          onClick={() => showDialog({ type: "enroll" })}
         >
           Enroll in class
         </Button>
@@ -46,30 +75,66 @@ export default function StudentClassesView({ enrollments, classes }: Props) {
               key={enrollment.id}
               title={enrollment.class.name}
               action={
-                <Button color="warning" onClick={notImplemented}>
-                  Unenroll
-                </Button>
+                <Stack direction="row" alignItems="center" spacing={1}>
+                  {!enrollment.endDate && (
+                    <Button
+                      color="warning"
+                      onClick={() =>
+                        showDialog({ type: "unenroll", enrollment })
+                      }
+                    >
+                      Unenroll
+                    </Button>
+                  )}
+                  <RenderMenu
+                    onEditClick={() => showDialog({ type: "edit", enrollment })}
+                    onDeleteClick={() =>
+                      showDialog({ type: "delete", enrollment })
+                    }
+                  />
+                </Stack>
               }
             >
               <DetailList
                 items={[
-                  { label: "Started", value: formatDate(enrollment.startDate) },
-                  { label: "Ended", value: formatDate(enrollment.endDate) },
+                  {
+                    label: "First day",
+                    value: formatDate(enrollment.startDate),
+                  },
+                  { label: "Last day", value: formatDate(enrollment.endDate) },
                 ]}
               />
             </Section>
           ))}
         </Stack>
       )}
-      <ClassEnrollmentDialog
-        open={isDialogOpen}
-        onClose={() => setIsDialogOpen(false)}
-        onSubmit={async () => {
-          notImplemented();
-          setIsDialogOpen(false);
-        }}
-        classes={classes}
-      />
+      {dialog?.type === "enroll" && (
+        <ClassEnrollmentDialog
+          open={open}
+          onClose={closeDialog}
+          studentId={studentId}
+          classes={classes.filter((cls) => !openClassIds.has(cls.id))}
+        />
+      )}
+      {(dialog?.type === "unenroll" || dialog?.type === "edit") && (
+        <EnrollmentDatesDialog
+          key={`${dialog.type}-${dialog.enrollment.id}`}
+          open={open}
+          onClose={closeDialog}
+          enrollment={dialog.enrollment}
+          unenrolling={dialog.type === "unenroll"}
+        />
+      )}
+      {dialog?.type === "delete" && (
+        <ConfirmDialog
+          open={open}
+          title="Delete enrollment"
+          message={`Permanently delete this enrollment in ${dialog.enrollment.class.name}? Only delete an enrollment made by mistake; you cannot undo this. If the student is leaving the class, set a last day instead.`}
+          confirmLabel="Delete"
+          onClose={closeDialog}
+          onConfirm={() => handleDelete(dialog.enrollment)}
+        />
+      )}
     </>
   );
 }

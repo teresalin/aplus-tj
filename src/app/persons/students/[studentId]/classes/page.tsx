@@ -25,5 +25,11 @@ export default async function StudentClassesPage({
   ]);
   if (!student) notFound();
 
-  return <StudentClassesView enrollments={enrollments} classes={classes} />;
+  return (
+    <StudentClassesView
+      studentId={studentId}
+      enrollments={enrollments}
+      classes={classes}
+    />
+  );
 }
