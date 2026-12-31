@@ -2,6 +2,9 @@
 reviews:
   auto_approvals:
     enabled: true
+  auto_review:
+    # Never pause: agents push up to five rounds of fixes, each needing a review.
+    auto_pause_after_reviewed_commits: 0
   # The rules both reviewers share are in AGENTS.md; Sourcery's are in SOURCERY.md.
   path_instructions:
     - path: "**"

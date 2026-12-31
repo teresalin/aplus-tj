@@ -121,6 +121,13 @@ async function main() {
       `https://api.github.com/repos/${REPO}/${path}`,
       { headers: auth ? { Authorization: `Bearer ${auth}` } : {} },
     );
+    if (response.headers.get("x-ratelimit-remaining") === "0" && !response.ok) {
+      const reset = response.headers.get("x-ratelimit-reset") * 1000;
+      const minutes = Math.ceil((reset - Date.now()) / 60_000);
+      throw new Error(
+        `RATE LIMITED: run this again in ${minutes} minutes.${auth ? "" : " Signing in with `gh auth login` raises the limit."}`,
+      );
+    }
     if (!response.ok) {
       throw new Error(`GitHub answered ${response.status} for ${path}`);
     }

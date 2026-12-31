@@ -6,6 +6,7 @@ This applies to every agent, on every machine. Whenever you open a pull request 
 
 1. Run `node scripts/pr-review.mjs`. It waits for CI and the reviewers, for up to 9 minutes.
    - `STILL WAITING`: run it again.
+   - `RATE LIMITED`: wait as long as it says, then run it again.
    - `NOT STARTED`: comment `@coderabbitai review` or `@sourcery-ai review` on the pull request, whichever it names, or ask the user to if you can't. Then run it again. If it still hasn't started, tell the user.
    - `NOT REVIEWED`: fix whatever else it printed. If the reason is a rate limit, wait and request a review as above. Otherwise tell the user.
    - `REVIEW`: a review's own text. If it is only a summary or praise, there is nothing to fix, and with nothing else printed the pull request counts as clean.
