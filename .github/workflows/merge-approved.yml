@@ -17,7 +17,7 @@ jobs:
   # Finds out whether Sourcery has to stand in for CodeRabbit.
   fallback:
     if: >-
-      github.event_name == 'pull_request' &&
+      (github.event_name == 'pull_request' || github.event.review.user.login == 'sourcery-ai[bot]') &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       !github.event.pull_request.draft
     runs-on: ubuntu-latest
@@ -73,14 +73,17 @@ jobs:
       GH_REPO: ${{ github.repository }}
       PR: ${{ github.event.pull_request.number }}
       # CodeRabbit's approval, or empty when Sourcery stands in for it.
-      REVIEW: ${{ github.event.review.id }}
-      SHA: ${{ github.event.review.commit_id || github.event.pull_request.head.sha }}
+      REVIEW: ${{ github.event.review.user.login == 'coderabbitai[bot]' && github.event.review.id || '' }}
+      SHA: ${{ github.event.review.user.login == 'coderabbitai[bot]' && github.event.review.commit_id || github.event.pull_request.head.sha }}
       BASE: ${{ github.event.pull_request.base.ref }}
     steps:
       - name: Merge, unless a person should decide
         run: |
           pr="repos/$GH_REPO/pulls/$PR"
           stop() { echo "::error::Not merging: $1 Check it and merge it yourself."; exit 1; }
+
+          # A push and Sourcery's review can each start this.
+          [ "$(gh api "$pr" --jq '.merged')" != true ] || { echo "Already merged."; exit 0; }
 
           # The newest run of a reviewer's check, or nothing if it never started.
           review() {

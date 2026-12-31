@@ -163,6 +163,12 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
     expect(output.includes("needed=true")).toBe(needed);
   });
 
+  it("does nothing when another run already merged it", () => {
+    const output = merge({ pr: { merged: true } });
+    expect(output).toContain("Already merged");
+    expect(output).not.toContain("MERGED");
+  });
+
   it("needs one real review, whichever reviewer it is from", () => {
     const reviews = [bot("sourcery-ai", "Looks good.")];
     expect(merge({ reviews }, "")).toContain("MERGED");
