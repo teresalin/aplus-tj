@@ -105,3 +105,26 @@ it("says when a person has to merge, without calling it a failure", () => {
   expect(commented).toContain("NEEDS A PERSON TO MERGE");
   expect(commented).not.toContain("Do x");
 });
+
+it("shows Sourcery's latest assessment when it asks for a person", () => {
+  const assess = (verdict, commit_id) => ({
+    user: { login: "sourcery-ai[bot]", type: "Bot" },
+    state: "COMMENTED",
+    commit_id,
+    body: `Hey\n\n### Sourcery assessment\n\n**${verdict}** Why.\n\n***\n\nAds`,
+  });
+  const asks = assess("Needs a human reviewer.", "older");
+  const shown = run({ reviews: [asks] });
+  expect(shown).toContain("SOURCERY WANTS A PERSON (assessed older)");
+  expect(shown).toContain("**Needs a human reviewer.** Why.");
+  expect(shown).not.toContain("Ads");
+  expect(run({ reviews: [asks, assess("Fine.", "older")] })).not.toContain(
+    "WANTS A PERSON",
+  );
+});
+
+it("names earlier findings that are still open", () => {
+  const body = "**Minor** · **Quick win**\n\n**The real title.**\n\nDetails";
+  const comments = [comment({ original_commit_id: "old", body })];
+  expect(run({ comments })).toMatch(/not marked fixed: 1 .*\nThe real title\./);
+});

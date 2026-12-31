@@ -149,7 +149,7 @@ GitHub Actions runs the type check, lint, tests, and build on every push to `mai
 Claude and Codex write pull requests; [CodeRabbit](https://docs.coderabbit.ai) and [Sourcery](https://docs.sourcery.ai), which write none of the code, review them. So no agent reviews its own work.
 
 1. Open a pull request. If a reviewer doesn't start by itself, comment `@coderabbitai review` or `@sourcery-ai review`.
-2. The agent that pushed waits for both reviews, fixes what they find and pushes again until they are clean. [`AGENTS.md`](AGENTS.md) tells it how, so this works on any machine. It also holds the review guidelines.
+2. The agent that pushed waits for both reviews, fixes what they find and pushes again until they are clean. [`AGENTS.md`](AGENTS.md) tells it how, so this works on any machine. It also holds the review guidelines, and has the agent show you Sourcery's assessment when Sourcery asks for a person.
 3. When CodeRabbit approves, [`merge-approved.yml`](.github/workflows/merge-approved.yml) runs CI again, waits for Sourcery and merges. To prevent that, leave the pull request as a draft.
 
 A person has to merge when Sourcery's review failed, was skipped or didn't finish, when Sourcery says it needs a human reviewer, when a review thread is still open, when the pull request changes `.github/` or the reviewers' instructions, when a reviewer wrote some of its commits, when CodeRabbit first asked for changes on the same commit it approved, or when someone without access to the repository commented on it. The same goes if `main`, the target branch or the approval changes while CI runs. Pull requests from forks are never merged automatically.
