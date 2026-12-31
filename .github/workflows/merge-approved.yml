@@ -30,10 +30,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       PR: ${{ github.event.pull_request.number }}
+      REVIEW: ${{ github.event.review.id }}
       SHA: ${{ github.event.review.commit_id }}
       BASE: ${{ github.event.pull_request.base.ref }}
     steps:
-      - name: Stop if a person should decide
+      - name: Merge, unless a person should decide
         run: |
           pr="repos/$GH_REPO/pulls/$PR"
           stop() { echo "::error::Not merging: $1 Check it and merge it yourself."; exit 1; }
@@ -43,6 +44,8 @@ jobs:
             stop "this PR changes the review rules."
           fi
 
+          # GitHub lists at most 250 commits of a PR.
+          [ "$(gh api "$pr" --jq '.commits')" -le 250 ] || stop "it has too many commits to check."
           authors=$(gh api --paginate "$pr/commits" --jq '.[] | .author.login // empty')
           if grep -qix 'coderabbitai\[bot\]' <<<"$authors"; then
             stop "CodeRabbit wrote part of this PR, so its approval doesn't count."
@@ -50,15 +53,27 @@ jobs:
 
           # Anyone can comment on a public repo, and CodeRabbit's approve and
           # resolve commands aren't documented as needing write access.
-          objections=$(gh api --paginate "$pr/reviews" --jq '.[] | select(.user.login == "coderabbitai[bot]" and .state == "CHANGES_REQUESTED") | .commit_id')
+          # A dismissed review no longer says what it was, so it counts too.
+          objections=$(gh api --paginate "$pr/reviews" --jq '.[] | select(.user.login == "coderabbitai[bot]" and (.state | IN("CHANGES_REQUESTED", "DISMISSED"))) | .commit_id')
           if grep -qx "$SHA" <<<"$objections"; then
-            stop "CodeRabbit asked for changes on this same commit before approving it."
+            stop "CodeRabbit asked for changes on this same commit, or one of its reviews of it was dismissed."
           fi
           for path in "repos/$GH_REPO/issues/$PR/comments" "$pr/comments"; do
             outsiders=$(gh api --paginate "$path" --jq '.[] | select(.user.type != "Bot" and (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR") | not) and (.body | test("@coderabbitai"; "i"))) | .user.login')
             [ -z "$outsiders" ] || stop "someone without access to this repo gave CodeRabbit instructions."
           done
-      # Refuses if anything was pushed after the approval.
-      - run: gh pr merge "$PR" --merge --match-head-commit "$SHA"
+
+          # Things that can change while CI runs. GITHUB_SHA is the merge commit
+          # CI tested; its first parent is the base it was tested against.
+          [ "$(gh api "$pr/reviews/$REVIEW" --jq '.state')" = APPROVED ] ||
+            stop "CodeRabbit's approval was withdrawn."
+          [ "$(gh api "$pr" --jq '.base.ref')" = "$BASE" ] ||
+            stop "its target branch changed after the approval."
+          tested=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq '.parents[0].sha')
+          live=$(gh api "repos/$GH_REPO/git/ref/heads/$BASE" --jq '.object.sha')
+          [ "$tested" = "$live" ] || stop "$BASE changed after CI tested this PR."
+
+          # Refuses if anything was pushed after the approval.
+          gh pr merge "$PR" --merge --match-head-commit "$SHA"
       # A merge made with GITHUB_TOKEN doesn't start CI on the base branch.
       - run: gh workflow run ci.yml --ref "$BASE"
