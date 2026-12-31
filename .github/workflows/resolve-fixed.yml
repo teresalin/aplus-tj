@@ -1,0 +1,59 @@
+# Closes the review threads that a commit says it fixed, with a line such as
+# "Fixes-review-comment: 123". CodeRabbit won't approve while they are open.
+# See AGENTS.md.
+name: Resolve fixed threads
+
+on:
+  pull_request:
+    types: [synchronize]
+
+permissions: {}
+
+jobs:
+  resolve:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      # GitHub needs contents: write as well to resolve a thread.
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      NAME: ${{ github.event.repository.name }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - run: |
+          messages=$(gh api --paginate "repos/$GH_REPO/pulls/$PR/commits" --jq '.[].commit.message')
+          ids=$(sed -nE 's/^Fixes-review-comment: *([0-9]+)[[:space:]]*$/\1/p' <<<"$messages")
+          [ -n "$ids" ] || exit 0
+
+          # Only bots' threads: people close their own.
+          threads=$(gh api graphql --paginate -F owner="$OWNER" -F name="$NAME" -F pr="$PR" -f query='
+            query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $pr) {
+                  reviewThreads(first: 100, after: $endCursor) {
+                    pageInfo { hasNextPage endCursor }
+                    nodes {
+                      id
+                      isResolved
+                      comments(first: 1) { nodes { fullDatabaseId author { __typename } } }
+                    }
+                  }
+                }
+              }
+            }' --jq '.data.repository.pullRequest.reviewThreads.nodes[]
+              | select((.isResolved | not) and .comments.nodes[0].author.__typename == "Bot")
+              | "\(.comments.nodes[0].fullDatabaseId) \(.id)"')
+
+          while read -r comment thread; do
+            if [ -n "$thread" ] && grep -qx "$comment" <<<"$ids"; then
+              gh api graphql -f thread="$thread" -f query='
+                mutation($thread: ID!) {
+                  resolveReviewThread(input: { threadId: $thread }) { thread { isResolved } }
+                }' --silent
+              echo "Resolved $comment"
+            fi
+          done <<<"$threads"

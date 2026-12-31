@@ -149,7 +149,7 @@ GitHub Actions runs the type check, lint, tests, and build on every push to `mai
 Claude and Codex write pull requests; [CodeRabbit](https://docs.coderabbit.ai), which writes none of the code, reviews them. So no agent reviews its own work.
 
 1. Open a pull request. If CodeRabbit doesn't start by itself, comment `@coderabbitai review`.
-2. If it asks for changes, have the agent that wrote the pull request fix them and push. CodeRabbit then reviews the new commit.
+2. The agent that pushed waits for the review, fixes what it finds and pushes again until the review is clean. [`AGENTS.md`](AGENTS.md) tells it how, so this works on any machine.
 3. When CodeRabbit approves, [`merge-approved.yml`](.github/workflows/merge-approved.yml) runs CI again and merges. To prevent that, leave the pull request as a draft.
 
 A person has to merge when the pull request changes `.github/` or `.coderabbit.yaml`, when CodeRabbit wrote some of its commits, when CodeRabbit first asked for changes on the same commit it approved, or when someone without access to the repository commented on it. The same goes if `main`, the target branch or the approval changes while CI runs. Pull requests from forks are never merged automatically.
