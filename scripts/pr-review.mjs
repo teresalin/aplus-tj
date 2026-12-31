@@ -97,6 +97,21 @@ export function report({
   ]) {
     lines.push(`NEEDS A PERSON TO MERGE: ${reason}`);
   }
+  // The same rule as merge-approved.yml: the latest one counts, on any commit.
+  const assessed = reviews.findLast(
+    (r) =>
+      r.user?.login === "sourcery-ai[bot]" &&
+      r.body?.includes("Sourcery assessment"),
+  );
+  if (/needs a human reviewer/i.test(assessed?.body)) {
+    const text = clean(assessed.body)
+      .split("Sourcery assessment")[1]
+      .split("\n***")[0]
+      .trim();
+    lines.push(
+      `SOURCERY WANTS A PERSON (assessed ${assessed.commit_id.slice(0, 7)})\n${text}`,
+    );
+  }
 
   const roots = comments.filter((c) => !c.in_reply_to_id && trusted(c));
   // A finding on lines outside the diff appears only in the review's own text.
@@ -127,8 +142,9 @@ export function report({
         `FINDING ${c.id} by ${c.user.login} at ${where}\n${clean(c.body)}`,
       );
     } else if (!fixed.has(c.id)) {
+      const title = clean(c.body).match(/^\*\*([^*]+)\*\*$/m)?.[1] ?? "";
       lines.push(
-        `EARLIER, not marked fixed: ${c.id} at ${where} ${c.html_url}`,
+        `EARLIER, not marked fixed: ${c.id} at ${where} ${c.html_url}\n${title}`.trim(),
       );
     }
   }

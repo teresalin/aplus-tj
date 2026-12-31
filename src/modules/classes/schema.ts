@@ -8,11 +8,17 @@ const timeOfDay = z
     "Times must use the HH:mm:ss format",
   );
 
-export const ScheduleInputSchema = z.object({
-  dayOfWeek: z.enum(daysOfWeek),
-  startTime: timeOfDay,
-  endTime: timeOfDay,
-});
+export const ScheduleInputSchema = z
+  .object({
+    dayOfWeek: z.enum(daysOfWeek),
+    startTime: timeOfDay,
+    endTime: timeOfDay,
+  })
+  .refine(
+    // "HH:mm:ss" strings sort in time order.
+    (schedule) => schedule.endTime > schedule.startTime,
+    { path: ["endTime"], message: "End time must be after start time" },
+  );
 
 export const CreateClassSchema = z.object({
   name: z.string().trim().min(1, "Name is required"),

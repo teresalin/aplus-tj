@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { CreateParentSchema } from "./parents/schema";
-import { CreateStaffSchema } from "./staffs/schema";
+import { CreateStaffSchema, UpdateStaffSchema } from "./staffs/schema";
+import { UpdateStudentSchema } from "./students/schema";
 
 // The database allows a person without an email (young students); the app
 // still requires one for the people the school contacts.
@@ -38,5 +39,30 @@ describe("email is required for parents and staff", () => {
     expect(schema.parse({ ...input, email: "Mei@Example.TEST" }).email).toBe(
       "mei@example.test",
     );
+  });
+});
+
+describe.each([
+  ["student", UpdateStudentSchema, "admissionDate", "departureDate"],
+  ["staff", UpdateStaffSchema, "hireDate", "leaveDate"],
+] as const)("updating a %s's dates", (_role, schema, start, end) => {
+  it.each([
+    ["an end before the start", { [start]: "2025-01-02", [end]: "2025-01-01" }],
+    ["only the start", { [start]: "2025-01-01" }],
+    ["only the end", { [end]: "2025-01-01" }],
+    ["only a cleared end", { [end]: null }],
+  ])("rejects %s", (_name, input) => {
+    const result = schema.safeParse(input);
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual([
+      end,
+    ]);
+  });
+
+  it.each([
+    ["the same day", { [start]: "2025-01-01", [end]: "2025-01-01" }],
+    ["a cleared end", { [start]: "2025-01-01", [end]: null }],
+    ["no dates", {}],
+  ])("accepts %s", (_name, input) => {
+    expect(schema.safeParse(input).success).toBe(true);
   });
 });

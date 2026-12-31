@@ -8,4 +8,6 @@ module.exports = {
     },
   }),
   reactStrictMode: true,
+  // next/image is unused; this turns off its public /_next/image endpoint.
+  images: { unoptimized: true },
 }

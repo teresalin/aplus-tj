@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   resolve: {
@@ -13,6 +13,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // Claude Code keeps other branches' worktrees there.
+    exclude: [...configDefaults.exclude, ".claude/**"],
     // A positive UTC offset (the school's timezone) is where date-only values
     // are most likely to shift to the previous day, so tests run there.
     env: { TZ: "Asia/Taipei" },
