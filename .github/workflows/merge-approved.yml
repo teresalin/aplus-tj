@@ -51,27 +51,28 @@ jobs:
             stop "CodeRabbit wrote part of this PR, so its approval doesn't count."
           fi
 
-          # Anyone can comment on a public repo, and CodeRabbit's approve and
-          # resolve commands aren't documented as needing write access.
           # A dismissed review no longer says what it was, so it counts too.
           objections=$(gh api --paginate "$pr/reviews" --jq '.[] | select(.user.login == "coderabbitai[bot]" and (.state | IN("CHANGES_REQUESTED", "DISMISSED"))) | .commit_id')
           if grep -qx "$SHA" <<<"$objections"; then
             stop "CodeRabbit asked for changes on this same commit, or one of its reviews of it was dismissed."
           fi
-          for path in "repos/$GH_REPO/issues/$PR/comments" "$pr/comments"; do
-            outsiders=$(gh api --paginate "$path" --jq '.[] | select(.user.type != "Bot" and (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR") | not) and (.body | test("@coderabbitai"; "i"))) | .user.login')
-            [ -z "$outsiders" ] || stop "someone without access to this repo gave CodeRabbit instructions."
+          # Anyone can comment on a public repo. CodeRabbit's approve command isn't
+          # documented as needing write access, and it can also act on comments
+          # that don't mention it, so any outside comment counts.
+          for path in "repos/$GH_REPO/issues/$PR/comments" "$pr/comments" "$pr/reviews"; do
+            outsiders=$(gh api --paginate "$path" --jq '.[] | select(.user.type != "Bot" and (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR") | not)) | .user.login')
+            [ -z "$outsiders" ] || stop "someone without access to this repo commented on this PR."
           done
 
           # Things that can change while CI runs. GITHUB_SHA is the merge commit
-          # CI tested; its first parent is the base it was tested against.
+          # CI tested; its parents are the base and the PR commit.
           [ "$(gh api "$pr/reviews/$REVIEW" --jq '.state')" = APPROVED ] ||
             stop "CodeRabbit's approval was withdrawn."
           [ "$(gh api "$pr" --jq '.base.ref')" = "$BASE" ] ||
             stop "its target branch changed after the approval."
-          tested=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq '.parents[0].sha')
+          tested=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq '[.parents[].sha] | join(" ")')
           live=$(gh api "repos/$GH_REPO/git/ref/heads/$BASE" --jq '.object.sha')
-          [ "$tested" = "$live" ] || stop "$BASE changed after CI tested this PR."
+          [ "$tested" = "$live $SHA" ] || stop "$BASE or this PR changed after CI tested it."
 
           # Refuses if anything was pushed after the approval.
           gh pr merge "$PR" --merge --match-head-commit "$SHA"

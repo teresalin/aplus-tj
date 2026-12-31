@@ -152,7 +152,7 @@ Claude and Codex write pull requests; [CodeRabbit](https://docs.coderabbit.ai), 
 2. If it asks for changes, have the agent that wrote the pull request fix them and push. CodeRabbit then reviews the new commit.
 3. When CodeRabbit approves, [`merge-approved.yml`](.github/workflows/merge-approved.yml) runs CI again and merges. To prevent that, leave the pull request as a draft.
 
-A person has to merge when the pull request changes `.github/` or `.coderabbit.yaml`, when CodeRabbit wrote some of its commits, when CodeRabbit first asked for changes on the same commit it approved, or when someone without access to the repository gave CodeRabbit instructions. The same goes if `main`, the target branch or the approval changes while CI runs. Pull requests from forks are never merged automatically.
+A person has to merge when the pull request changes `.github/` or `.coderabbit.yaml`, when CodeRabbit wrote some of its commits, when CodeRabbit first asked for changes on the same commit it approved, or when someone without access to the repository commented on it. The same goes if `main`, the target branch or the approval changes while CI runs. Pull requests from forks are never merged automatically.
 
 ## Engineering decisions
 
