@@ -1,0 +1,64 @@
+# Merges a pull request once CodeRabbit approves it and CI passes.
+# See "Agent review" in the README.
+name: Merge approved
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs again here so that what gets merged was tested against today's main.
+  checks:
+    if: >-
+      github.event.review.state == 'approved' &&
+      github.event.review.user.login == 'coderabbitai[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft
+    uses: ./.github/workflows/ci.yml
+
+  merge:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.review.commit_id }}
+      BASE: ${{ github.event.pull_request.base.ref }}
+    steps:
+      - name: Stop if a person should decide
+        run: |
+          pr="repos/$GH_REPO/pulls/$PR"
+          stop() { echo "::error::Not merging: $1 Check it and merge it yourself."; exit 1; }
+
+          files=$(gh api --paginate "$pr/files" --jq '.[] | .filename, .previous_filename // empty')
+          if grep -qE '^(\.github/|\.coderabbit\.)' <<<"$files"; then
+            stop "this PR changes the review rules."
+          fi
+
+          authors=$(gh api --paginate "$pr/commits" --jq '.[] | .author.login // empty')
+          if grep -qix 'coderabbitai\[bot\]' <<<"$authors"; then
+            stop "CodeRabbit wrote part of this PR, so its approval doesn't count."
+          fi
+
+          # Anyone can comment on a public repo, and CodeRabbit's approve and
+          # resolve commands aren't documented as needing write access.
+          objections=$(gh api --paginate "$pr/reviews" --jq '.[] | select(.user.login == "coderabbitai[bot]" and .state == "CHANGES_REQUESTED") | .commit_id')
+          if grep -qx "$SHA" <<<"$objections"; then
+            stop "CodeRabbit asked for changes on this same commit before approving it."
+          fi
+          for path in "repos/$GH_REPO/issues/$PR/comments" "$pr/comments"; do
+            outsiders=$(gh api --paginate "$path" --jq '.[] | select(.user.type != "Bot" and (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR") | not) and (.body | test("@coderabbitai"; "i"))) | .user.login')
+            [ -z "$outsiders" ] || stop "someone without access to this repo gave CodeRabbit instructions."
+          done
+      # Refuses if anything was pushed after the approval.
+      - run: gh pr merge "$PR" --merge --match-head-commit "$SHA"
+      # A merge made with GITHUB_TOKEN doesn't start CI on the base branch.
+      - run: gh workflow run ci.yml --ref "$BASE"

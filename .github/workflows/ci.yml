@@ -3,7 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
-  # pr-agents.yml runs this for pull requests, and again on main after it merges.
+  pull_request:
+  # merge-approved.yml calls this before a merge and starts it on main afterwards.
   workflow_call:
   workflow_dispatch:
 

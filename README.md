@@ -146,20 +146,13 @@ GitHub Actions runs the type check, lint, tests, and build on every push to `mai
 
 ### Agent review
 
-Once CI passes on a pull request, an AI agent that didn't write it reviews it ([`pr-agents.yml`](.github/workflows/pr-agents.yml)):
+Claude and Codex write pull requests; [CodeRabbit](https://docs.coderabbit.ai), which writes none of the code, reviews them. So no agent reviews its own work.
 
-| Written by | Reviewed by | Fixes made by |
-| ---------- | ----------- | ------------- |
-| Claude     | Codex       | Claude        |
-| Codex      | Claude      | Codex         |
-| A person   | Codex       | Claude        |
+1. Open a pull request. If CodeRabbit doesn't start by itself, comment `@coderabbitai review`.
+2. If it asks for changes, have the agent that wrote the pull request fix them and push. CodeRabbit then reviews the new commit.
+3. When CodeRabbit approves, [`merge-approved.yml`](.github/workflows/merge-approved.yml) runs CI again and merges. To prevent that, leave the pull request as a draft.
 
-If the reviewer finds problems, the other agent fixes them and CI and the review run again, for up to three rounds. An approved pull request is merged automatically.
-
-- **Authorship** comes from commit trailers, `claude/` and `codex/` branch names, bot accounts and the PR description. If none of these say, the run stops and asks for a `by-claude`, `by-codex` or `by-human` label.
-- **A person has to step in** when both agents wrote part of the PR, when three rounds weren't enough, or to merge changes to `.github/`.
-- **To keep the agents away,** leave the pull request as a draft. Pull requests from forks only get CI.
-- **Setup:** add the repository secrets `OPENAI_API_KEY` and `ANTHROPIC_API_KEY`.
+A person has to merge when the pull request changes `.github/` or `.coderabbit.yaml`, when CodeRabbit wrote some of its commits, when CodeRabbit first asked for changes on the same commit it approved, or when someone without access to the repository gave CodeRabbit instructions. Pull requests from forks are never merged automatically.
 
 ## Engineering decisions
 
