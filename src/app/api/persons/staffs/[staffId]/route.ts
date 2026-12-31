@@ -6,7 +6,7 @@ import { NotFoundError } from "@/lib/errors/custom-errors";
 import { UpdateStaffSchema } from "@/modules/persons/staffs";
 import { staffService } from "@/modules/persons/staffs/staff.service";
 
-type Params = { params: { staffId: string } };
+type Params = { params: Promise<{ staffId: string }> };
 
 /**
  * PATCH /api/persons/staffs/:staffId
@@ -15,7 +15,7 @@ type Params = { params: { staffId: string } };
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     await authorize("admin");
-    const staffId = parseId(params.staffId);
+    const staffId = parseId((await params).staffId);
     const data = await parseBody(req, UpdateStaffSchema);
     const staff = await staffService.update(staffId, data);
     if (!staff) throw new NotFoundError("Staff not found");

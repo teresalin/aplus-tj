@@ -21,13 +21,14 @@ export const metadata: Metadata = { title: "Student" };
 export default async function StudentDetailsPage({
   params,
 }: {
-  params: { studentId: string };
+  params: Promise<{ studentId: string }>;
 }) {
   await requirePageAccess();
-  if (!isUuid(params.studentId)) notFound();
+  const { studentId } = await params;
+  if (!isUuid(studentId)) notFound();
 
   const [student, grades] = await Promise.all([
-    studentService.getById(params.studentId),
+    studentService.getById(studentId),
     gradeService.getAll(),
   ]);
   if (!student) notFound();

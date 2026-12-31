@@ -14,12 +14,13 @@ export const metadata: Metadata = { title: "Staff classes" };
 export default async function StaffClassesPage({
   params,
 }: {
-  params: { staffId: string };
+  params: Promise<{ staffId: string }>;
 }) {
   await requirePageAccess();
-  if (!isUuid(params.staffId)) notFound();
+  const { staffId } = await params;
+  if (!isUuid(staffId)) notFound();
 
-  const staff = await staffService.getWithClasses(params.staffId);
+  const staff = await staffService.getWithClasses(staffId);
   if (!staff) notFound();
 
   const classes = staff.classes.filter((cls) => cls.active);

@@ -12,10 +12,10 @@ export const metadata: Metadata = { title: "Sessions" };
 export default async function SessionsPage({
   searchParams,
 }: {
-  searchParams: { range?: string | string[] };
+  searchParams: Promise<{ range?: string | string[] }>;
 }) {
   await requirePageAccess();
-  const range = parseSessionRange(searchParams.range);
+  const range = parseSessionRange((await searchParams).range);
   const [sessions, classes, teachers] = await Promise.all([
     sessionService.getAll(range),
     classService.getOptions(),

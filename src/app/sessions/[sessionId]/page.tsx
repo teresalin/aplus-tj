@@ -79,12 +79,13 @@ function StudentChips({
 export default async function SessionPage({
   params,
 }: {
-  params: { sessionId: string };
+  params: Promise<{ sessionId: string }>;
 }) {
   await requirePageAccess();
-  if (!isUuid(params.sessionId)) notFound();
+  const { sessionId } = await params;
+  if (!isUuid(sessionId)) notFound();
 
-  const details = await sessionService.getDetail(params.sessionId);
+  const details = await sessionService.getDetail(sessionId);
   if (!details) notFound();
 
   return (

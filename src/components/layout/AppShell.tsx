@@ -1,6 +1,6 @@
 import Box from "@mui/material/Box";
 import Drawer from "@mui/material/Drawer";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { DRAWER_WIDTH } from "./constants";
 import SideNav, { type SideNavUser } from "./SideNav";
@@ -25,7 +25,12 @@ export default function AppShell({
         </Box>
       </Drawer>
       <Box component="main" sx={{ flexGrow: 1, overflowX: "hidden", p: 3 }}>
-        <Box sx={{ p: 3, overflowX: "hidden" }}>{children}</Box>
+        <Box sx={{ p: 3, overflowX: "hidden" }}>
+          {/* The keyed Fragment works around a hydration bug in the React that
+              Next.js 15.5 bundles: a DOM element whose direct child is still
+              loading fails to hydrate (React error #418). React 19.3 fixes it. */}
+          <Fragment key="page">{children}</Fragment>
+        </Box>
       </Box>
     </Box>
   );

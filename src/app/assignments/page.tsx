@@ -11,10 +11,10 @@ export const metadata: Metadata = { title: "Assignments" };
 export default async function AssignmentsPage({
   searchParams,
 }: {
-  searchParams: { filter?: string | string[] };
+  searchParams: Promise<{ filter?: string | string[] }>;
 }) {
   await requirePageAccess();
-  const filter = parseAssignmentFilter(searchParams.filter);
+  const filter = parseAssignmentFilter((await searchParams).filter);
   const [assignments, classes] = await Promise.all([
     assignmentService.getAll(filter),
     classService.getOptions(),

@@ -12,12 +12,13 @@ export const metadata: Metadata = { title: "Student billing" };
 export default async function StudentBillingPage({
   params,
 }: {
-  params: { studentId: string };
+  params: Promise<{ studentId: string }>;
 }) {
   await requirePageAccess();
-  if (!isUuid(params.studentId)) notFound();
+  const { studentId } = await params;
+  if (!isUuid(studentId)) notFound();
 
-  const student = await studentService.getById(params.studentId);
+  const student = await studentService.getById(studentId);
   if (!student) notFound();
 
   return (

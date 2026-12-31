@@ -5,7 +5,7 @@ import { parseBody, parseId } from "@/lib/api/request";
 import { UpdateClassSchema } from "@/modules/classes";
 import { classService } from "@/modules/classes/class.service";
 
-type Params = { params: { classId: string } };
+type Params = { params: Promise<{ classId: string }> };
 
 /**
  * PUT /api/classes/:classId
@@ -14,7 +14,7 @@ type Params = { params: { classId: string } };
 export async function PUT(req: NextRequest, { params }: Params) {
   try {
     await authorize("admin");
-    const classId = parseId(params.classId);
+    const classId = parseId((await params).classId);
     const data = await parseBody(req, UpdateClassSchema);
     const updated = await classService.update(classId, data);
     return NextResponse.json(updated);

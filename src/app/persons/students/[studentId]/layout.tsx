@@ -6,16 +6,17 @@ import LinkTabs from "@/components/navigation/LinkTabs";
 import { isUuid } from "@/lib/ids";
 
 /** Back button and tab navigation shared by a student's detail pages. */
-export default function StudentLayout({
+export default async function StudentLayout({
   params,
   children,
 }: {
-  params: { studentId: string };
+  params: Promise<{ studentId: string }>;
   children: ReactNode;
 }) {
-  if (!isUuid(params.studentId)) notFound();
+  const { studentId } = await params;
+  if (!isUuid(studentId)) notFound();
 
-  const base = `/persons/students/${params.studentId}`;
+  const base = `/persons/students/${studentId}`;
   const tabs = [
     { label: "Details", href: `${base}/details` },
     { label: "Classes", href: `${base}/classes` },

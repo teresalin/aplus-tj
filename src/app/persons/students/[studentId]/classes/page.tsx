@@ -12,14 +12,15 @@ export const metadata: Metadata = { title: "Student classes" };
 export default async function StudentClassesPage({
   params,
 }: {
-  params: { studentId: string };
+  params: Promise<{ studentId: string }>;
 }) {
   await requirePageAccess();
-  if (!isUuid(params.studentId)) notFound();
+  const { studentId } = await params;
+  if (!isUuid(studentId)) notFound();
 
   const [student, enrollments, classes] = await Promise.all([
-    studentService.getById(params.studentId),
-    studentService.getEnrollments(params.studentId),
+    studentService.getById(studentId),
+    studentService.getEnrollments(studentId),
     classService.getOptions(),
   ]);
   if (!student) notFound();
