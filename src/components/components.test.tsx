@@ -41,9 +41,10 @@ describe("EmptyState", () => {
 
 describe("DetailList", () => {
   it("shows a dash only for a missing value", () => {
-    const list = (value: string | null) =>
+    const list = (value: string | number | null) =>
       render(<DetailList items={[{ label: "Phone", value }]} />);
     expect(list(null)).toContain("—");
-    expect(list("0")).not.toContain("—");
+    expect(list("")).toContain("—");
+    expect(list(0)).not.toContain("—");
   });
 });

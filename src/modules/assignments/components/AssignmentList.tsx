@@ -47,7 +47,12 @@ export default function AssignmentList({
             <Typography sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
               {assignment.name}
             </Typography>
-            <Typography variant="body2" color="text.secondary" noWrap>
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              noWrap={!!assignment.class}
+              sx={{ overflowWrap: "anywhere" }}
+            >
               {assignment.class?.name ?? assignment.description}
             </Typography>
           </Box>

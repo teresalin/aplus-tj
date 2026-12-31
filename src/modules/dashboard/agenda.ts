@@ -16,7 +16,9 @@ export function groupByDay<S extends { startTime: Date }>(
   for (const session of sessions) {
     const day = dayjs(session.startTime).format("YYYY-MM-DD");
     if (day < today || day >= end) continue;
-    byDay.set(day, [...(byDay.get(day) ?? []), session]);
+    const daySessions = byDay.get(day);
+    if (daySessions) daySessions.push(session);
+    else byDay.set(day, [session]);
   }
 
   return [...byDay].map(([day, daySessions]) => ({

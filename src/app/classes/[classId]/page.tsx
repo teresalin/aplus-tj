@@ -8,6 +8,7 @@ import Section, { DetailList } from "@/components/Section";
 import { requirePageAccess } from "@/lib/authz";
 import { isUuid } from "@/lib/ids";
 import { classService } from "@/modules/classes/class.service";
+import { formatClassSize } from "@/modules/classes/format";
 import {
   ClassStudentsGrid,
   EditClassButton,
@@ -55,7 +56,10 @@ export default async function ClassPage({
               { label: "Teacher", value: classDetail.teacher.person.name },
               {
                 label: "Students",
-                value: `${classDetail.classStudents.length} of ${classDetail.capacity}`,
+                value: formatClassSize(
+                  classDetail.classStudents.length,
+                  classDetail.capacity,
+                ),
               },
               ...classDetail.schedules.map((schedule) => ({
                 label: schedule.dayOfWeek,

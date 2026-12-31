@@ -25,6 +25,7 @@ describe("AssignmentList", () => {
     expect(html).toContain("Mar 10");
     expect(html).toContain("Math");
     expect(html).not.toContain("Unit 7");
+    expect(html).toContain("noWrap");
   });
 
   it("falls back to the description and a missing-date label", () => {
@@ -32,6 +33,8 @@ describe("AssignmentList", () => {
       <AssignmentList assignments={[{ ...assignment, dueDate: null }]} />,
     );
     expect(html).toContain("No date");
+    // Descriptions can be long, and this may be the only place to read them.
+    expect(html).not.toContain("noWrap");
     expect(html).toContain("Unit 7");
   });
 });

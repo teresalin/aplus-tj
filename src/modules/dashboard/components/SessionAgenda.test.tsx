@@ -1,8 +1,14 @@
 import { renderToStaticMarkup as render } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import SessionAgenda from "./SessionAgenda";
 
-vi.mock("@/hooks/use-hydrated", () => ({ useHydrated: () => true }));
+const browser = vi.hoisted(() => ({ hydrated: true }));
+vi.mock("@/hooks/use-hydrated", () => ({
+  useHydrated: () => browser.hydrated,
+}));
+afterEach(() => {
+  browser.hydrated = true;
+});
 
 const session = (status: "Scheduled" | "Cancelled") => ({
   id: "s1",
@@ -14,6 +20,11 @@ const session = (status: "Scheduled" | "Cancelled") => ({
 });
 
 describe("SessionAgenda", () => {
+  it("waits for the browser, whose timezone decides the days", () => {
+    browser.hydrated = false;
+    expect(render(<SessionAgenda sessions={[]} />)).not.toContain("Today");
+  });
+
   it("says so when today is empty", () => {
     expect(render(<SessionAgenda sessions={[]} />)).toContain(
       "No sessions today.",

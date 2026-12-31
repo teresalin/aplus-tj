@@ -56,7 +56,9 @@ export function DetailList({
             component="dd"
             sx={{ m: 0, mt: 0.25, fontWeight: 600, overflowWrap: "anywhere" }}
           >
-            {value || "—"}
+            {value === null || value === undefined || value === ""
+              ? "—"
+              : value}
           </Typography>
         </Box>
       ))}

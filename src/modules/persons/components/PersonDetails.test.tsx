@@ -19,6 +19,14 @@ describe("PersonHeader", () => {
     ).toContain(">Inactive<");
   });
 
+  it("shows the subtitle only when given", () => {
+    const paragraphs = (subtitle?: string) =>
+      render(<PersonHeader person={person} subtitle={subtitle} />).split(
+        /<p[ >]/,
+      ).length;
+    expect(paragraphs("Teacher")).toBe(paragraphs() + 1);
+  });
+
   it("shows contact details only when known", () => {
     const html = render(<PersonHeader person={person} />);
     expect(html).toContain("2015-01-10");

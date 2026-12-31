@@ -12,6 +12,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import LinkCard, { CardGrid } from "@/components/LinkCard";
 import { requirePageAccess } from "@/lib/authz";
 import { classService } from "@/modules/classes/class.service";
+import { formatClassSize } from "@/modules/classes/format";
 import { CreateClassButton } from "@/modules/classes/components";
 import { gradeService } from "@/modules/grades/grade.service";
 import { staffService } from "@/modules/persons/staffs/staff.service";
@@ -57,7 +58,8 @@ export default async function ClassesPage() {
                     : "No schedule"}
                 </IconLabel>
                 <IconLabel icon={GroupIcon} label="Students">
-                  {row._count.classStudents} of {row.capacity} students
+                  {formatClassSize(row._count.classStudents, row.capacity)}{" "}
+                  students
                 </IconLabel>
               </Stack>
             </LinkCard>

@@ -13,6 +13,7 @@ import { requirePageAccess } from "@/lib/authz";
 import { assignmentService } from "@/modules/assignments/assignment.service";
 import AssignmentList from "@/modules/assignments/components/AssignmentList";
 import { classService } from "@/modules/classes/class.service";
+import ClassSizes from "@/modules/dashboard/components/ClassSizes";
 import SessionAgenda from "@/modules/dashboard/components/SessionAgenda";
 import { studentService } from "@/modules/persons/students/student.service";
 import { sessionService } from "@/modules/sessions/session.service";
@@ -29,10 +30,10 @@ export default async function DashboardPage() {
   const { user } = await requirePageAccess();
   const now = dayjs();
   const [sessions, assignments, classes, studentCount] = await Promise.all([
-    // A day earlier than now, since "today" depends on the viewer's timezone.
+    // A day more on both sides, since "today" depends on the viewer's timezone.
     sessionService.getBetween(
       now.subtract(1, "day").toDate(),
-      now.add(7, "day").toDate(),
+      now.add(8, "day").toDate(),
     ),
     assignmentService.getAll("upcoming"),
     classService.getAll(),
@@ -120,50 +121,7 @@ export default async function DashboardPage() {
             <AssignmentList assignments={assignments.slice(0, 4)} />
           </Section>
           <Section title="Class sizes" action={seeAll("/classes")}>
-            {classes.length === 0 ? (
-              <Typography color="text.secondary">No classes yet.</Typography>
-            ) : (
-              <Stack spacing={2}>
-                {classes.slice(0, 5).map((cls) => {
-                  const enrolled = cls._count.classStudents;
-                  return (
-                    <Box key={cls.id}>
-                      <Stack
-                        direction="row"
-                        justifyContent="space-between"
-                        gap={2}
-                        sx={{ mb: 0.75 }}
-                      >
-                        <Typography
-                          variant="body2"
-                          noWrap
-                          sx={{ fontWeight: 600 }}
-                        >
-                          {cls.name}
-                        </Typography>
-                        <Typography
-                          variant="body2"
-                          color="text.secondary"
-                          noWrap
-                        >
-                          {enrolled} of {cls.capacity}
-                        </Typography>
-                      </Stack>
-                      <LinearProgress
-                        variant="determinate"
-                        aria-label={`${cls.name}: ${enrolled} of ${cls.capacity} places taken`}
-                        value={
-                          cls.capacity
-                            ? Math.min(100, (enrolled / cls.capacity) * 100)
-                            : 0
-                        }
-                        sx={{ height: 8, borderRadius: 0.4 }}
-                      />
-                    </Box>
-                  );
-                })}
-              </Stack>
-            )}
+            <ClassSizes classes={classes.slice(0, 5)} />
           </Section>
         </Stack>
       </Box>
