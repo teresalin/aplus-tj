@@ -64,7 +64,8 @@ jobs:
           [ -z "$open" ] || stop "it has open review threads."
 
           files=$(gh api --paginate "$pr/files" --jq '.[] | .filename, .previous_filename // empty')
-          if grep -qE '^(\.github/|\.coderabbit)|(^|/)(AGENTS|CLAUDE|SOURCERY)\.md$' <<<"$files"; then
+          # Every file that CodeRabbit or Sourcery reads instructions from.
+          if grep -qE '^(\.github/|\.coderabbit)|(^|/)(AGENTS?|CLAUDE|GEMINI|REVIEW|SOURCERY)\.md$|(^|/)\.(agents|claude|clinerules|codex|cursor|gemini|greptile|rules|windsurf)/|(^|/)\.(clinerules|cursorrules|windsurfrules)$' <<<"$files"; then
             stop "this PR changes the review rules."
           fi
 

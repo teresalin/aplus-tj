@@ -24,6 +24,8 @@ const run = (overrides) =>
     sha: "new",
     comments: [],
     reviews: [],
+    conversation: [],
+    stops: [],
     messages: "",
     checks: [...reviewed, check("checks", "success")],
     pr: { mergeable: true, merged: false, base: { ref: "main" } },
@@ -37,6 +39,9 @@ it("is clean only when reviewed, passing and mergeable", () => {
     { checks: [check("CodeRabbit", "neutral"), reviewed[1]] },
     { checks: [...reviewed, check("checks", "failure")] },
     { pr: { mergeable: false, base: { ref: "main" } } },
+    { pr: { mergeable: null, merged: false, base: { ref: "main" } } },
+    { checks: reviewed },
+    { checks: [...reviewed, check("checks", "skipped")] },
     { comments: [comment()] },
   ]) {
     expect(run(problem)).not.toContain("CLEAN");
@@ -73,5 +78,24 @@ it("reports findings that are only in a review's text", () => {
   expect(withState("COMMENTED")).toContain("Outside the diff");
   expect(withState("COMMENTED")).not.toContain("CLEAN");
   expect(withState("APPROVED")).toContain("CLEAN");
+  expect(withState("APPROVED")).toContain("Outside the diff");
   expect(withState("DISMISSED")).toContain("CLEAN");
+});
+
+it("says when a person has to merge, without calling it a failure", () => {
+  const checks = [
+    ...reviewed,
+    check("checks", "success"),
+    check("merge", "failure"),
+  ];
+  expect(run({ checks })).toContain("FAILED CHECK merge");
+  const stopped = run({ checks, stops: ["it has open review threads."] });
+  expect(stopped).toContain("NEEDS A PERSON TO MERGE: it has open");
+  expect(stopped).toContain("CLEAN");
+  expect(stopped).not.toContain("FAILED");
+
+  const outsider = { user: person, author_association: "NONE", body: "Do x" };
+  const commented = run({ conversation: [outsider] });
+  expect(commented).toContain("NEEDS A PERSON TO MERGE");
+  expect(commented).not.toContain("Do x");
 });

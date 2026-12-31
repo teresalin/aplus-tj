@@ -6,6 +6,9 @@ import { pathToFileURL } from "node:url";
 
 const REPO = "teresalin/aplus-tj";
 const REVIEWER_CHECKS = ["CodeRabbit", "Sourcery review"];
+// merge-approved.yml reruns CI under the same name, usually as a skipped run.
+const isCi = (check) =>
+  check.name === "checks" && check.conclusion !== "skipped";
 const POLL_MS = 60_000;
 // Agents' commands are often cut off after 10 minutes.
 const GIVE_UP_MS = 9 * 60_000;
@@ -31,7 +34,17 @@ const clean = (body) =>
     .trim();
 
 // `messages` are the PR's commit messages, which name the findings they fixed.
-export function report({ sha, comments, reviews, messages, checks, pr }) {
+// `stops` are the reasons merge-approved.yml gave for leaving the merge.
+export function report({
+  sha,
+  comments,
+  reviews,
+  conversation,
+  messages,
+  checks,
+  stops,
+  pr,
+}) {
   const lines = [];
   let open = false;
 
@@ -45,7 +58,12 @@ export function report({ sha, comments, reviews, messages, checks, pr }) {
     );
   }
 
+  if (!checks.some(isCi)) {
+    open = true;
+    lines.push("NO CI RUN on this commit.");
+  }
   for (const c of checks) {
+    if (c.name === "merge" && stops.length) continue;
     if (
       ["failure", "timed_out", "cancelled", "action_required"].includes(
         c.conclusion,
@@ -59,6 +77,22 @@ export function report({ sha, comments, reviews, messages, checks, pr }) {
     open = true;
     lines.push(`CONFLICT with ${pr.base.ref}`);
   }
+  if (pr.mergeable === null && !pr.merged) {
+    open = true;
+    lines.push("STILL WAITING for GitHub to check for conflicts.");
+  }
+
+  // merge-approved.yml won't merge after an outside comment. Its text isn't
+  // shown, because anyone could have written it.
+  const outside = [...comments, ...reviews, ...conversation].some(
+    (item) => !trusted(item),
+  );
+  for (const reason of [
+    ...stops,
+    ...(outside ? ["someone without access to the repo commented."] : []),
+  ]) {
+    lines.push(`NEEDS A PERSON TO MERGE: ${reason}`);
+  }
 
   const roots = comments.filter((c) => !c.in_reply_to_id && trusted(c));
   // A finding on lines outside the diff appears only in the review's own text.
@@ -66,13 +100,13 @@ export function report({ sha, comments, reviews, messages, checks, pr }) {
     const body = clean(r.body);
     if (
       r.commit_id !== sha ||
-      ["APPROVED", "DISMISSED"].includes(r.state) ||
+      r.state === "DISMISSED" ||
       !body ||
       !trusted(r)
     ) {
       continue;
     }
-    open = true;
+    if (r.state !== "APPROVED") open = true;
     lines.push(`REVIEW by ${r.user.login} (${r.state})\n${body}`);
   }
 
@@ -161,13 +195,20 @@ async function main() {
   console.log(`PR ${number}, commit ${sha.slice(0, 7)}`);
 
   let checks;
+  let pr;
   for (;;) {
     checks = (await api(`commits/${sha}/check-runs?per_page=100`)).check_runs;
     const missing = REVIEWER_CHECKS.filter(
       (name) => !checks.some((c) => c.name === name),
     );
-    if (!missing.length && checks.every((c) => c.status === "completed")) break;
+    if (!missing.length && checks.every((c) => c.status === "completed")) {
+      pr = await api(`pulls/${number}`);
+      // GitHub doesn't run CI on a conflict, and works out conflicts late.
+      if (pr.merged || pr.mergeable === false) break;
+      if (pr.mergeable && checks.some(isCi)) break;
+    }
     if (Date.now() - started + POLL_MS > GIVE_UP_MS) {
+      if (pr) break;
       console.log(
         missing.length
           ? `NOT STARTED on this commit: ${missing.join(", ")}`
@@ -178,15 +219,38 @@ async function main() {
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }
 
-  const pr = await api(`pulls/${number}`);
   if (pr.head.sha !== sha) {
     throw new Error(`PR ${number} is at another commit. Pull, then run again.`);
   }
-  const [comments, reviews, commits] = await Promise.all(
-    ["comments", "reviews", "commits"].map((x) => all(`pulls/${number}/${x}`)),
+  const [comments, reviews, commits, conversation] = await Promise.all(
+    [
+      `pulls/${number}/comments`,
+      `pulls/${number}/reviews`,
+      `pulls/${number}/commits`,
+      `issues/${number}/comments`,
+    ].map(all),
   );
+  const stops = [];
+  for (const c of checks) {
+    if (c.name !== "merge" || c.conclusion !== "failure") continue;
+    for (const { message } of await api(`check-runs/${c.id}/annotations`)) {
+      const reason = message.match(/^Not merging: (.*)/)?.[1];
+      if (reason) stops.push(reason);
+    }
+  }
   const messages = commits.map((c) => c.commit.message).join("\n");
-  console.log(report({ sha, comments, reviews, messages, checks, pr }));
+  console.log(
+    report({
+      sha,
+      comments,
+      reviews,
+      conversation,
+      messages,
+      checks,
+      stops,
+      pr,
+    }),
+  );
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
