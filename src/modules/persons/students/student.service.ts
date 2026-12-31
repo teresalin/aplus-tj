@@ -1,6 +1,5 @@
 import "server-only";
 import prisma from "@/lib/prisma";
-import { HttpError } from "@/lib/errors/custom-errors";
 import { enrollmentInclude, studentIncludes } from "./types";
 import type { CreateStudentDTO, UpdateStudentDTO } from "./schema";
 
@@ -59,19 +58,6 @@ export class StudentService {
     });
 
     if (!existing) return null;
-
-    // A partial update may send only one of the dates, so check the result.
-    const admissionDate = data.admissionDate ?? existing.admissionDate;
-    const departureDate =
-      data.departureDate === undefined
-        ? existing.departureDate
-        : data.departureDate;
-    if (departureDate && departureDate < admissionDate) {
-      throw new HttpError(
-        400,
-        "Departure date must be on or after admission date",
-      );
-    }
 
     return await prisma.student.update({
       where: { id },

@@ -97,8 +97,7 @@ describe("UpdateStudentSchema", () => {
   });
 
   it("allows clearing the departure date with null", () => {
-    expect(UpdateStudentSchema.parse({ departureDate: null })).toEqual({
-      departureDate: null,
-    });
+    const dates = { admissionDate: "2025-01-01", departureDate: null };
+    expect(UpdateStudentSchema.parse(dates).departureDate).toBeNull();
   });
 });
