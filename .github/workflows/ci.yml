@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # merge-approved.yml calls this before a merge and starts it on main afterwards.
+  workflow_call:
+  workflow_dispatch:
 
 jobs:
   checks:

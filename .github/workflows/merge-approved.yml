@@ -1,0 +1,105 @@
+# Merges a pull request once CodeRabbit approves it, Sourcery has reviewed it
+# and CI passes.
+# See "Agent review" in the README.
+name: Merge approved
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+
+jobs:
+  # Runs again here so that what gets merged was tested against today's main.
+  checks:
+    if: >-
+      github.event.review.state == 'approved' &&
+      github.event.review.user.login == 'coderabbitai[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft
+    uses: ./.github/workflows/ci.yml
+
+  merge:
+    needs: checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      REVIEW: ${{ github.event.review.id }}
+      SHA: ${{ github.event.review.commit_id }}
+      BASE: ${{ github.event.pull_request.base.ref }}
+    steps:
+      - name: Merge, unless a person should decide
+        run: |
+          pr="repos/$GH_REPO/pulls/$PR"
+          stop() { echo "::error::Not merging: $1 Check it and merge it yourself."; exit 1; }
+
+          # CodeRabbit's approval starts this, and Sourcery may still be reviewing.
+          for try in {1..40}; do
+            sourcery=$(gh api "repos/$GH_REPO/commits/$SHA/check-runs?check_name=Sourcery%20review" --jq '.check_runs[] | select(.app.slug == "sourcery-ai" and .status == "completed") | .conclusion')
+            [ -z "$sourcery" ] || break
+            sleep 30
+          done
+          [ "$sourcery" = success ] || stop "Sourcery's review is '${sourcery:-missing}', not a success."
+
+          # Sourcery's check passes even when it left smaller findings.
+          open=$(gh api graphql --paginate -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" -F pr="$PR" -f query='
+            query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
+              repository(owner: $owner, name: $name) {
+                pullRequest(number: $pr) {
+                  reviewThreads(first: 100, after: $endCursor) {
+                    pageInfo { hasNextPage endCursor }
+                    nodes { isResolved }
+                  }
+                }
+              }
+            }' --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not) | "open"')
+          [ -z "$open" ] || stop "it has open review threads."
+
+          files=$(gh api --paginate "$pr/files" --jq '.[] | .filename, .previous_filename // empty')
+          # Every file that CodeRabbit or Sourcery reads instructions from.
+          if grep -qE '^(\.github/|\.coderabbit)|(^|/)(AGENTS?|CLAUDE|GEMINI|REVIEW|SOURCERY)\.md$|(^|/)\.(agents|claude|clinerules|codex|cursor|gemini|greptile|rules|windsurf)/|(^|/)\.(clinerules|cursorrules|windsurfrules)$' <<<"$files"; then
+            stop "this PR changes the review rules."
+          fi
+
+          # GitHub lists at most 250 commits of a PR.
+          [ "$(gh api "$pr" --jq '.commits')" -le 250 ] || stop "it has too many commits to check."
+          authors=$(gh api --paginate "$pr/commits" --jq '.[] | .author.login // empty')
+          if grep -qixE '(coderabbitai|sourcery-ai)\[bot\]' <<<"$authors"; then
+            stop "a reviewer wrote part of this PR, so its review doesn't count."
+          fi
+
+          # A dismissed review no longer says what it was, so it counts too.
+          objections=$(gh api --paginate "$pr/reviews" --jq '.[] | select(.user.login == "coderabbitai[bot]" and (.state | IN("CHANGES_REQUESTED", "DISMISSED"))) | .commit_id')
+          if grep -qx "$SHA" <<<"$objections"; then
+            stop "CodeRabbit asked for changes on this same commit, or one of its reviews of it was dismissed."
+          fi
+          # Anyone can comment on a public repo. CodeRabbit's approve command isn't
+          # documented as needing write access, and it can also act on comments
+          # that don't mention it, so any outside comment counts.
+          for path in "repos/$GH_REPO/issues/$PR/comments" "$pr/comments" "$pr/reviews"; do
+            outsiders=$(gh api --paginate "$path" --jq '.[] | select(.user.type != "Bot" and (.author_association | IN("OWNER", "MEMBER", "COLLABORATOR") | not)) | .user.login')
+            [ -z "$outsiders" ] || stop "someone without access to this repo commented on this PR."
+          done
+
+          # Things that can change while CI runs. GITHUB_SHA is the merge commit
+          # CI tested; its parents are the base and the PR commit.
+          [ "$(gh api "$pr/reviews/$REVIEW" --jq '.state')" = APPROVED ] ||
+            stop "CodeRabbit's approval was withdrawn."
+          [ "$(gh api "$pr" --jq '.base.ref')" = "$BASE" ] ||
+            stop "its target branch changed after the approval."
+          tested=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq '[.parents[].sha] | join(" ")')
+          live=$(gh api "repos/$GH_REPO/git/ref/heads/$BASE" --jq '.object.sha')
+          [ "$tested" = "$live $SHA" ] || stop "$BASE or this PR changed after CI tested it."
+
+          # Refuses if anything was pushed after the approval.
+          gh pr merge "$PR" --merge --match-head-commit "$SHA"
+      # A merge made with GITHUB_TOKEN doesn't start CI on the base branch.
+      - run: gh workflow run ci.yml --ref "$BASE"

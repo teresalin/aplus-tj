@@ -1,0 +1,266 @@
+// Waits for CI and the reviewers of the commit this branch just pushed to its
+// pull request, then prints what they found. AGENTS.md says what to do with it.
+// Usage: node scripts/pr-review.mjs
+import { execFileSync } from "node:child_process";
+import { pathToFileURL } from "node:url";
+
+const REPO = "teresalin/aplus-tj";
+const REVIEWER_CHECKS = ["CodeRabbit", "Sourcery review"];
+// merge-approved.yml reruns CI under the same name, usually as a skipped run.
+const isCi = (check) =>
+  check.name === "checks" && check.conclusion !== "skipped";
+const POLL_MS = 60_000;
+// Agents' commands are often cut off after 10 minutes.
+const GIVE_UP_MS = 9 * 60_000;
+
+// Review bots, and people with access to the repo. Anyone can comment on a
+// public repo, so everyone else is left out.
+const trusted = (item) =>
+  item.user?.type === "Bot" ||
+  ["OWNER", "MEMBER", "COLLABORATOR"].includes(item.author_association);
+
+const clean = (body) =>
+  (body ?? "")
+    .replace(
+      /<!-- ai-agent-prompt:start -->[\s\S]*?<!-- ai-agent-prompt:end -->/g,
+      "",
+    )
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(
+      /<\/?(details|summary|dl|dd|ol|li|sub|h6|br|picture|source|img)\b[^>]*>/g,
+      "",
+    )
+    .replace(/\n\s*\n+/g, "\n\n")
+    .trim();
+
+// `messages` are the PR's commit messages, which name the findings they fixed.
+// `stops` are the reasons merge-approved.yml gave for leaving the merge.
+export function report({
+  sha,
+  comments,
+  reviews,
+  conversation,
+  messages,
+  checks,
+  stops,
+  pr,
+}) {
+  const lines = [];
+  let open = false;
+
+  for (const name of REVIEWER_CHECKS) {
+    const review = checks.find((c) => c.name === name);
+    // Skipped, paused and rate-limited reviews complete without a success.
+    const reviewed = review.conclusion === "success";
+    if (!reviewed) open = true;
+    lines.push(
+      `${reviewed ? "" : "NOT REVIEWED by "}${name}: ${review.output?.title ?? review.conclusion}`,
+    );
+  }
+
+  if (checks.some((c) => c.status !== "completed")) {
+    open = true;
+    lines.push("STILL WAITING: run this again.");
+  }
+  if (!checks.some(isCi)) {
+    open = true;
+    lines.push("NO CI RUN on this commit.");
+  }
+  for (const c of checks) {
+    if (c.name === "merge" && stops.length) continue;
+    if (
+      ["failure", "timed_out", "cancelled", "action_required"].includes(
+        c.conclusion,
+      )
+    ) {
+      open = true;
+      lines.push(`FAILED CHECK ${c.name}: ${c.html_url}`);
+    }
+  }
+  if (pr.mergeable === false) {
+    open = true;
+    lines.push(`CONFLICT with ${pr.base.ref}`);
+  }
+  if (pr.mergeable === null && !pr.merged) {
+    open = true;
+    lines.push("STILL WAITING for GitHub to check for conflicts.");
+  }
+
+  // merge-approved.yml won't merge after an outside comment. Its text isn't
+  // shown, because anyone could have written it.
+  const outside = [...comments, ...reviews, ...conversation].some(
+    (item) => !trusted(item),
+  );
+  for (const reason of [
+    ...stops,
+    ...(outside ? ["someone without access to the repo commented."] : []),
+  ]) {
+    lines.push(`NEEDS A PERSON TO MERGE: ${reason}`);
+  }
+
+  const roots = comments.filter((c) => !c.in_reply_to_id && trusted(c));
+  // A finding on lines outside the diff appears only in the review's own text.
+  for (const r of reviews) {
+    const body = clean(r.body);
+    if (
+      r.commit_id !== sha ||
+      r.state === "DISMISSED" ||
+      !body ||
+      !trusted(r)
+    ) {
+      continue;
+    }
+    if (r.state !== "APPROVED") open = true;
+    lines.push(`REVIEW by ${r.user.login} (${r.state})\n${body}`);
+  }
+
+  const fixed = new Set(
+    [...messages.matchAll(/^Fixes-review-comment: *(\d+)\s*$/gm)].map((m) =>
+      Number(m[1]),
+    ),
+  );
+  for (const c of roots) {
+    const where = `${c.path}:${c.line ?? c.original_line ?? "file"}`;
+    if (c.original_commit_id === sha) {
+      open = true;
+      lines.push(
+        `FINDING ${c.id} by ${c.user.login} at ${where}\n${clean(c.body)}`,
+      );
+    } else if (!fixed.has(c.id)) {
+      lines.push(
+        `EARLIER, not marked fixed: ${c.id} at ${where} ${c.html_url}`,
+      );
+    }
+  }
+  if (!open) lines.push(pr.merged ? "MERGED" : "CLEAN: nothing new to fix.");
+  return lines.join("\n\n");
+}
+
+const run = (command, ...args) =>
+  execFileSync(command, args, {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+  }).trim();
+
+// Works signed out, but GitHub then allows only 60 requests an hour.
+function token() {
+  if (process.env.GH_TOKEN) return process.env.GH_TOKEN;
+  try {
+    return run("gh", "auth", "token");
+  } catch {
+    return "";
+  }
+}
+
+async function main() {
+  const auth = token();
+  const api = async (path) => {
+    const response = await fetch(
+      `https://api.github.com/repos/${REPO}/${path}`,
+      { headers: auth ? { Authorization: `Bearer ${auth}` } : {} },
+    );
+    if (response.headers.get("x-ratelimit-remaining") === "0" && !response.ok) {
+      const reset = response.headers.get("x-ratelimit-reset") * 1000;
+      const minutes = Math.ceil((reset - Date.now()) / 60_000);
+      throw new Error(
+        `RATE LIMITED: run this again in ${minutes} minutes.${auth ? "" : " Signing in with `gh auth login` raises the limit."}`,
+      );
+    }
+    if (!response.ok) {
+      throw new Error(`GitHub answered ${response.status} for ${path}`);
+    }
+    return response.json();
+  };
+  const all = async (path) => {
+    const items = [];
+    for (let page = 1; ; page++) {
+      const batch = await api(`${path}?per_page=100&page=${page}`);
+      items.push(...batch);
+      if (batch.length < 100) return items;
+    }
+  };
+
+  // Not the PR's head from the API: that can lag behind a push.
+  const branch = run("git", "branch", "--show-current");
+  const sha = run("git", "rev-parse", "HEAD");
+  if (sha !== run("git", "rev-parse", `origin/${branch}`)) {
+    throw new Error("Push this branch first.");
+  }
+  const owner = REPO.split("/")[0];
+  const matches = await api(
+    `pulls?head=${owner}:${encodeURIComponent(branch)}&state=all`,
+  );
+  const found = matches.find((p) => p.state === "open") ?? matches[0];
+  if (!found) {
+    throw new Error(`No pull request for ${branch}. Forks aren't supported.`);
+  }
+  const number = found.number;
+  const started = Date.now();
+  console.log(`PR ${number}, commit ${sha.slice(0, 7)}`);
+
+  let checks;
+  let pr;
+  for (;;) {
+    pr = undefined;
+    checks = (await api(`commits/${sha}/check-runs?per_page=100`)).check_runs;
+    const missing = REVIEWER_CHECKS.filter(
+      (name) => !checks.some((c) => c.name === name),
+    );
+    if (!missing.length && checks.every((c) => c.status === "completed")) {
+      pr = await api(`pulls/${number}`);
+      // GitHub doesn't run CI on a conflict, and works out conflicts late.
+      if (pr.merged || pr.mergeable === false) break;
+      if (pr.mergeable && checks.some(isCi)) break;
+    }
+    if (Date.now() - started + POLL_MS > GIVE_UP_MS) {
+      if (pr) break;
+      console.log(
+        missing.length
+          ? `NOT STARTED on this commit: ${missing.join(", ")}`
+          : "STILL WAITING: run this again.",
+      );
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
+
+  if (pr.head.sha !== sha) {
+    throw new Error(`PR ${number} is at another commit. Pull, then run again.`);
+  }
+  const [comments, reviews, commits, conversation] = await Promise.all(
+    [
+      `pulls/${number}/comments`,
+      `pulls/${number}/reviews`,
+      `pulls/${number}/commits`,
+      `issues/${number}/comments`,
+    ].map(all),
+  );
+  const stops = [];
+  for (const c of checks) {
+    if (c.name !== "merge" || c.conclusion !== "failure") continue;
+    for (const { message } of await api(`check-runs/${c.id}/annotations`)) {
+      const reason = message.match(/^Not merging: (.*)/)?.[1];
+      if (reason) stops.push(reason);
+    }
+  }
+  const messages = commits.map((c) => c.commit.message).join("\n");
+  console.log(
+    report({
+      sha,
+      comments,
+      reviews,
+      conversation,
+      messages,
+      checks,
+      stops,
+      pr,
+    }),
+  );
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  main().catch((error) => {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
+}

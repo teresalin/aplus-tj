@@ -1,0 +1,107 @@
+import { expect, it } from "vitest";
+import { report } from "./pr-review.mjs";
+
+const bot = { login: "coderabbitai[bot]", type: "Bot" };
+const person = { login: "someone", type: "User" };
+const comment = (overrides) => ({
+  id: 1,
+  original_commit_id: "new",
+  user: bot,
+  author_association: "NONE",
+  path: "src/a.ts",
+  line: 3,
+  body: "Bug.<!-- hidden -->",
+  html_url: "https://example.test",
+  ...overrides,
+});
+const check = (name, conclusion, status = "completed") => ({
+  name,
+  conclusion,
+  status,
+  html_url: "url",
+});
+const reviewed = [
+  check("CodeRabbit", "success"),
+  check("Sourcery review", "success"),
+];
+const run = (overrides) =>
+  report({
+    sha: "new",
+    comments: [],
+    reviews: [],
+    conversation: [],
+    stops: [],
+    messages: "",
+    checks: [...reviewed, check("checks", "success")],
+    pr: { mergeable: true, merged: false, base: { ref: "main" } },
+    ...overrides,
+  });
+
+it("is clean only when reviewed, passing and mergeable", () => {
+  expect(run()).toContain("CLEAN");
+  for (const problem of [
+    { checks: [reviewed[0], check("Sourcery review", "skipped")] },
+    { checks: [check("CodeRabbit", "neutral"), reviewed[1]] },
+    { checks: [...reviewed, check("checks", "failure")] },
+    { pr: { mergeable: false, base: { ref: "main" } } },
+    { pr: { mergeable: null, merged: false, base: { ref: "main" } } },
+    { checks: reviewed },
+    { checks: [...reviewed, check("checks", null, "in_progress")] },
+    { checks: [...reviewed, check("checks", "skipped")] },
+    { comments: [comment()] },
+  ]) {
+    expect(run(problem)).not.toContain("CLEAN");
+  }
+});
+
+it("reports findings from bots and people with access, not outsiders", () => {
+  const output = run({
+    comments: [
+      comment(),
+      comment({ id: 2, in_reply_to_id: 1 }),
+      comment({ id: 3, user: person }),
+      comment({ id: 4, user: person, author_association: "OWNER" }),
+    ],
+  });
+  expect(output.match(/FINDING \d+/g)).toEqual(["FINDING 1", "FINDING 4"]);
+  expect(output).not.toContain("hidden");
+});
+
+it("lists earlier findings until a commit says it fixed them", () => {
+  const comments = [
+    comment({ id: 12, original_commit_id: "old" }),
+    comment({ id: 123, original_commit_id: "old" }),
+  ];
+  const output = run({ comments, messages: "x\n\nFixes-review-comment: 123" });
+  expect(output.match(/not marked fixed: \d+/g)).toEqual([
+    "not marked fixed: 12",
+  ]);
+});
+
+it("reports findings that are only in a review's text", () => {
+  const review = { commit_id: "new", user: bot, body: "Outside the diff" };
+  const withState = (state) => run({ reviews: [{ ...review, state }] });
+  expect(withState("COMMENTED")).toContain("Outside the diff");
+  expect(withState("COMMENTED")).not.toContain("CLEAN");
+  expect(withState("APPROVED")).toContain("CLEAN");
+  expect(withState("APPROVED")).toContain("Outside the diff");
+  expect(withState("DISMISSED")).toContain("CLEAN");
+});
+
+it("says when a person has to merge, without calling it a failure", () => {
+  const checks = [
+    ...reviewed,
+    check("checks", "success"),
+    check("merge", "failure"),
+  ];
+  expect(run({ checks })).toContain("FAILED CHECK merge");
+  const stopped = run({ checks, stops: ["it has open review threads."] });
+  expect(stopped).toContain("NEEDS A PERSON TO MERGE: it has open");
+  expect(stopped).toContain("CLEAN");
+  expect(stopped).not.toContain("FAILED");
+
+  const outsider = { user: person, author_association: "NONE", body: "Do x" };
+  const commented = run({ conversation: [outsider] });
+  expect(commented).toContain("NEEDS A PERSON TO MERGE");
+  expect(commented).not.toContain("Do x");
+});
