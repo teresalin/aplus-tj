@@ -1,7 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Calendar, Views, dayjsLocalizer, type View } from "react-big-calendar";
+import { useState } from "react";
+import {
+  Calendar,
+  dayjsLocalizer,
+  type EventProps,
+  type View,
+} from "react-big-calendar";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import Box from "@mui/material/Box";
 import dayjs from "dayjs";
@@ -12,11 +19,9 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 import "dayjs/locale/zh-tw";
 
 import { useHydrated } from "@/hooks/use-hydrated";
+import { calendarView, calendarViews } from "../calendar-view";
 
 const localizer = dayjsLocalizer(dayjs);
-const views = Object.values(Views) as View[];
-// "Work Week" is left out so the buttons fit a phone.
-const narrowViews = views.filter((view) => view !== Views.WORK_WEEK);
 const CALENDAR_HEIGHT = 700;
 const dayStart = new Date(1970, 0, 1, 8);
 
@@ -27,6 +32,25 @@ interface CalendarSession {
   end: Date;
   cancelled: boolean;
 }
+
+/** The month and agenda views give their events no keyboard focus. */
+function SessionLink({ event }: EventProps<CalendarSession>) {
+  return (
+    <Link
+      href={`/sessions/${event.id}`}
+      style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis" }}
+      // The calendar's own click handler would navigate a second time.
+      onClick={(e) => e.stopPropagation()}
+    >
+      {event.title}
+    </Link>
+  );
+}
+
+const components = {
+  month: { event: SessionLink },
+  agenda: { event: SessionLink },
+};
 
 /** Replaces the library's fixed light colours with the theme's. */
 const calendarSx = (theme: Theme) => {
@@ -133,6 +157,10 @@ export default function ScheduleCalendar({
     noSsr: true,
   });
 
+  const [pickedView, setPickedView] = useState<View | null>(null);
+  const openSession = ({ id }: CalendarSession) =>
+    router.push(`/sessions/${id}`);
+
   if (!hydrated) {
     return <Skeleton variant="rounded" height={CALENDAR_HEIGHT} />;
   }
@@ -141,17 +169,25 @@ export default function ScheduleCalendar({
     <Box sx={calendarSx}>
       <Calendar<CalendarSession>
         culture="zh-tw"
-        // A month doesn't fit a phone; the agenda lists the same sessions.
-        defaultView={narrow ? Views.AGENDA : Views.MONTH}
+        components={components}
         eventPropGetter={({ cancelled }) => ({
           className: cancelled ? "cancelled" : undefined,
         })}
         events={sessions}
         localizer={localizer}
-        onSelectEvent={(session) => router.push(`/sessions/${session.id}`)}
+        onKeyPressEvent={(session, e) => {
+          const key = e as React.KeyboardEvent<HTMLElement>;
+          // Links inside an event handle Enter themselves.
+          if (key.key === "Enter" && key.target === key.currentTarget) {
+            openSession(session);
+          }
+        }}
+        onSelectEvent={openSession}
+        onView={setPickedView}
         popup
         scrollToTime={dayStart}
-        views={narrow ? narrowViews : views}
+        view={calendarView(pickedView, narrow)}
+        views={calendarViews(narrow)}
       />
     </Box>
   );

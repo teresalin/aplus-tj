@@ -88,11 +88,9 @@ export function PersonHeader({
                 {person.phone}
               </IconLabel>
             )}
-            {person.dateOfBirth && (
-              <IconLabel icon={CakeIcon} label="Date of birth">
-                {formatDate(person.dateOfBirth)}
-              </IconLabel>
-            )}
+            <IconLabel icon={CakeIcon} label="Date of birth">
+              {formatDate(person.dateOfBirth)}
+            </IconLabel>
           </Stack>
         </Box>
         {action}

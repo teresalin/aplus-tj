@@ -23,6 +23,14 @@ describe("groupByDay", () => {
     ]);
   });
 
+  it("leaves out the seventh day, which is only partly loaded", () => {
+    const groups = groupByDay(
+      [at("2026-03-16T09:00:00Z"), at("2026-03-17T01:00:00Z")],
+      now,
+    );
+    expect(groups.map((g) => g.day)).toEqual(["2026-03-10", "2026-03-16"]);
+  });
+
   it("drops earlier days and keeps an empty today", () => {
     expect(groupByDay([at("2026-03-09T09:00:00Z")], now)).toEqual([
       { day: "2026-03-10", label: "Today", sessions: [] },

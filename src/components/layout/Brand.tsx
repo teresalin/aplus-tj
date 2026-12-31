@@ -3,11 +3,18 @@ import Link from "next/link";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
-export default function Brand({ href }: { href: string }) {
+export default function Brand({
+  href,
+  onClick,
+}: {
+  href: string;
+  onClick?: () => void;
+}) {
   return (
     <Stack
       component={Link}
       href={href}
+      onClick={onClick}
       direction="row"
       alignItems="center"
       spacing={1.25}

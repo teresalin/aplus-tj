@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
-import Chip from "@mui/material/Chip";
-import Link from "next/link";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
@@ -13,37 +11,10 @@ import StatusChip from "@/components/StatusChip";
 import LocalDateTime from "@/components/LocalDateTime";
 import { requirePageAccess } from "@/lib/authz";
 import { isUuid } from "@/lib/ids";
-import type { SessionStudent } from "@/modules/sessions";
+import StudentChips from "@/modules/sessions/components/StudentChips";
 import { sessionService } from "@/modules/sessions/session.service";
 
 export const metadata: Metadata = { title: "Session" };
-
-function StudentChips({
-  students,
-  variant,
-}: {
-  students: SessionStudent[];
-  variant?: "outlined";
-}) {
-  if (students.length === 0) {
-    return <Typography color="text.secondary">None</Typography>;
-  }
-
-  return (
-    <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-      {students.map((student) => (
-        <Chip
-          key={student.id}
-          label={student.name}
-          variant={variant}
-          component={Link}
-          href={`/persons/students/${student.id}/details`}
-          clickable
-        />
-      ))}
-    </Stack>
-  );
-}
 
 export default async function SessionPage({
   params,

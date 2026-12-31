@@ -5,6 +5,8 @@ import Button from "@mui/material/Button";
 import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
 import MenuIcon from "@mui/icons-material/Menu";
+import type { Theme } from "@mui/material/styles";
+import useMediaQuery from "@mui/material/useMediaQuery";
 import { Fragment, useState, type ReactNode } from "react";
 
 import Brand from "./Brand";
@@ -38,6 +40,10 @@ export default function AppShell({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
+
+  // Hiding the open menu with CSS alone would leave the page locked behind it.
+  const wide = useMediaQuery<Theme>((theme) => theme.breakpoints.up("md"));
+  if (wide && menuOpen) setMenuOpen(false);
 
   return (
     <Box sx={{ display: { md: "flex" }, minHeight: "100dvh" }}>

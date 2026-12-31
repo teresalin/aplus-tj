@@ -1,8 +1,8 @@
 import dayjs from "dayjs";
 
 /**
- * Groups sessions by local calendar day, soonest first. Days before today are
- * left out; today is always included, even when it has no sessions.
+ * Groups the sessions of today and the next six days by local calendar day,
+ * soonest first. Today is always included, even when it has no sessions.
  */
 export function groupByDay<S extends { startTime: Date }>(
   sessions: S[],
@@ -10,11 +10,12 @@ export function groupByDay<S extends { startTime: Date }>(
 ) {
   const today = dayjs(now).format("YYYY-MM-DD");
   const tomorrow = dayjs(now).add(1, "day").format("YYYY-MM-DD");
+  const end = dayjs(now).add(7, "day").format("YYYY-MM-DD");
   const byDay = new Map<string, S[]>([[today, []]]);
 
   for (const session of sessions) {
     const day = dayjs(session.startTime).format("YYYY-MM-DD");
-    if (day < today) continue;
+    if (day < today || day >= end) continue;
     byDay.set(day, [...(byDay.get(day) ?? []), session]);
   }
 

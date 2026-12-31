@@ -100,7 +100,7 @@ export default function SideNav({
   return (
     <Stack sx={{ height: "100%" }}>
       <Box sx={{ px: 2.5, py: 2.5 }}>
-        <Brand href="/dashboard" />
+        <Brand href="/dashboard" onClick={onNavigate} />
       </Box>
       <Box
         component="nav"
