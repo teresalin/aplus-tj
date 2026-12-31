@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import AddBoxIcon from "@mui/icons-material/AddBox";
-import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
+import AddIcon from "@mui/icons-material/Add";
+import Button from "@mui/material/Button";
 import React from "react";
 
 import BaseDataGrid from "@/components/DataGrid";
+import PageHeader from "@/components/layout/PageHeader";
 import FormDialog from "@/components/FormDialog";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import type { StaffSummary } from "@/modules/persons/staffs";
@@ -46,34 +46,34 @@ export default function StaffsDashboard({
     if (created) setIsCreateDialogOpen(false);
   };
 
-  const toolbarButtons = (
-    <IconButton
-      aria-label="Add staff member"
-      onClick={() => setIsCreateDialogOpen(true)}
-      color="primary"
-    >
-      <AddBoxIcon />
-    </IconButton>
-  );
-
   return (
     <>
-      <Box sx={{ width: "100%", height: "auto", overflow: "auto" }}>
-        <PersonsTabs />
-        <BaseDataGrid
-          data={staffs}
-          columns={columns}
-          onRowClick={(params) =>
-            router.push(`/persons/staffs/${params.id}/details`)
-          }
-          getTogglableColumns={getTogglablePersonColumns}
-          initialColumnVisibilityModel={personColumnVisibility}
-          additionalToolbarButtons={toolbarButtons}
-        />
-      </Box>
+      <PageHeader
+        title="People"
+        description="Students, their parents, and your staff."
+        actions={
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => setIsCreateDialogOpen(true)}
+          >
+            Add staff member
+          </Button>
+        }
+      />
+      <PersonsTabs />
+      <BaseDataGrid
+        data={staffs}
+        columns={columns}
+        onRowClick={(params) =>
+          router.push(`/persons/staffs/${params.id}/details`)
+        }
+        getTogglableColumns={getTogglablePersonColumns}
+        initialColumnVisibilityModel={personColumnVisibility}
+      />
       <FormDialog
         open={isCreateDialogOpen}
-        title="New Staff"
+        title="New staff member"
         initialValues={emptyStaffFormValues}
         onClose={() => setIsCreateDialogOpen(false)}
         onSubmit={handleCreateStaff}

@@ -1,9 +1,7 @@
 import type { Person } from "@prisma/client";
-import type { ReactNode } from "react";
-import CancelIcon from "@mui/icons-material/Cancel";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import type { GridColDef, GridColumnVisibilityModel } from "@mui/x-data-grid";
 
+import StatusChip from "@/components/StatusChip";
 import { formatDate } from "@/lib/dates";
 
 /** The fields every person list (students, staff, parents) shows. */
@@ -16,17 +14,8 @@ export interface PersonRow {
   >;
 }
 
-const renderActiveIcon = (active: boolean) =>
-  active ? (
-    <CheckCircleIcon color="success" titleAccess="Active" />
-  ) : (
-    <CancelIcon color="error" titleAccess="Inactive" />
-  );
-
-/** Grid columns for a person list; `renderActive` customizes the status cell. */
-export function personColumns<R extends PersonRow>(
-  renderActive: (active: boolean) => ReactNode = renderActiveIcon,
-): GridColDef<R>[] {
+/** Grid columns for a person list. */
+export function personColumns<R extends PersonRow>(): GridColDef<R>[] {
   return [
     { field: "id", headerName: "ID", minWidth: 50, flex: 1 },
     {
@@ -59,7 +48,7 @@ export function personColumns<R extends PersonRow>(
     },
     {
       field: "dateOfBirth",
-      headerName: "Date of Birth",
+      headerName: "Date of birth",
       minWidth: 120,
       flex: 1,
       valueGetter: (_value, row) => row.person.dateOfBirth,
@@ -67,16 +56,18 @@ export function personColumns<R extends PersonRow>(
     },
     {
       field: "active",
-      headerName: "Active",
+      headerName: "Status",
       minWidth: 100,
       flex: 1,
       display: "flex",
       valueGetter: (_value, row) => row.person.active,
-      renderCell: ({ value }) => renderActive(Boolean(value)),
+      renderCell: ({ value }) => (
+        <StatusChip status={value ? "Active" : "Inactive"} />
+      ),
     },
     {
       field: "createdAt",
-      headerName: "Created On",
+      headerName: "Created on",
       minWidth: 120,
       flex: 1,
       valueFormatter: (value) => formatDate(value),

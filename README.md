@@ -25,7 +25,6 @@ A Plus keeps that information in one database behind a staff-only web interface:
 **Still in progress:**
 
 - Billing pages are placeholders, and changing a student's class enrollment isn't implemented yet.
-- The dashboard and the schedule calendar show sample data.
 
 There is no public demo deployment or screenshots in the repository yet.
 
@@ -165,6 +164,5 @@ A person has to merge when neither reviewer has reviewed all of it, up to the la
 
 - **Billing:** tuition records and payments. The database tables exist; the UI is still a placeholder.
 - **Enrollment:** enrolling students in, and removing them from, classes from the student page.
-- **Real data** on the dashboard and schedule calendar, driven by class sessions.
 - **Upgrade** to Next.js 16 and ESLint 9. Next.js 15 gets security fixes only [until January 31, 2027](https://nextjs.org/support-policy).
 - **End-to-end tests** (for example Playwright) for the main create/edit flows, plus screenshots or a demo deployment.

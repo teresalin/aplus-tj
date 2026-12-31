@@ -7,10 +7,9 @@ import { ThemeProvider } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
 import React from "react";
 
-import { darkTheme, lightTheme } from "@/styles/theme";
+import { themes, type ColorMode } from "@/styles/theme";
 import { SnackbarProvider } from "@/components/feedback/SnackbarProvider";
-
-type ColorMode = "light" | "dark";
+import { COLOR_MODE_COOKIE } from "./color-mode";
 
 const ColorModeContext = React.createContext<{
   mode: ColorMode;
@@ -27,17 +26,22 @@ export function useColorMode() {
 
 /** Client-side providers shared by every page (styling, theme, dates, notifications). */
 export default function AppProviders({
+  initialMode,
   children,
 }: {
+  initialMode: ColorMode;
   children: React.ReactNode;
 }) {
-  const [mode, setMode] = React.useState<ColorMode>("light");
+  const [mode, setMode] = React.useState(initialMode);
 
   const colorMode = React.useMemo(
     () => ({
       mode,
-      toggleColorMode: () =>
-        setMode((prev) => (prev === "light" ? "dark" : "light")),
+      toggleColorMode: () => {
+        const next = mode === "light" ? "dark" : "light";
+        document.cookie = `${COLOR_MODE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
+        setMode(next);
+      },
     }),
     [mode],
   );
@@ -45,7 +49,7 @@ export default function AppProviders({
   return (
     <AppRouterCacheProvider>
       <ColorModeContext.Provider value={colorMode}>
-        <ThemeProvider theme={mode === "light" ? lightTheme : darkTheme}>
+        <ThemeProvider theme={themes[mode]}>
           <CssBaseline />
           <LocalizationProvider dateAdapter={AdapterDayjs}>
             <SnackbarProvider>{children}</SnackbarProvider>

@@ -18,7 +18,6 @@ interface BaseDataGridProps<R extends GridValidRowModel> {
   onRowClick?: GridEventListener<"rowClick">;
   getTogglableColumns?: (columns: GridColDef[]) => string[];
   initialColumnVisibilityModel: GridColumnVisibilityModel;
-  additionalToolbarButtons?: React.ReactNode;
 }
 
 // Rows are never selectable; clicks are used for navigation instead.
@@ -31,7 +30,6 @@ export default function BaseDataGrid<R extends GridValidRowModel>({
   onRowClick,
   getTogglableColumns,
   initialColumnVisibilityModel,
-  additionalToolbarButtons,
 }: BaseDataGridProps<R>) {
   const [columnVisibilityModel, setColumnVisibilityModel] =
     React.useState<GridColumnVisibilityModel>(initialColumnVisibilityModel);
@@ -64,7 +62,6 @@ export default function BaseDataGrid<R extends GridValidRowModel>({
           placement: "bottom-end",
         },
         toolbar: {
-          children: additionalToolbarButtons,
           setButtonEl,
         },
         columnsManagement: {
@@ -73,6 +70,8 @@ export default function BaseDataGrid<R extends GridValidRowModel>({
       }}
       pageSizeOptions={[5, 10, 25]}
       hideFooterSelectedRowCount
+      autoHeight
+      sx={onRowClick && { "& .MuiDataGrid-row": { cursor: "pointer" } }}
     />
   );
 }

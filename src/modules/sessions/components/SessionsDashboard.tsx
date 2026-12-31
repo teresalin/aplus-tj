@@ -1,22 +1,19 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
-import AddBoxIcon from "@mui/icons-material/AddBox";
-import Box from "@mui/material/Box";
-import Chip from "@mui/material/Chip";
+import AddIcon from "@mui/icons-material/Add";
 import dayjs from "dayjs";
-import FormControl from "@mui/material/FormControl";
-import IconButton from "@mui/material/IconButton";
+import Button from "@mui/material/Button";
 import Link from "@mui/material/Link";
 import NextLink from "next/link";
-import MenuItem from "@mui/material/MenuItem";
 import React from "react";
-import Select, { SelectChangeEvent } from "@mui/material/Select";
 import { GridColDef, GridColumnVisibilityModel } from "@mui/x-data-grid";
 
 import BaseDataGrid from "@/components/DataGrid";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import PageHeader from "@/components/layout/PageHeader";
 import FormDialog from "@/components/FormDialog";
+import LinkTabs from "@/components/navigation/LinkTabs";
+import StatusChip from "@/components/StatusChip";
 import RenderMenu from "@/components/grid/RenderMenu";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import type { ClassOption } from "@/modules/classes";
@@ -32,7 +29,16 @@ import SessionFormFields, {
 } from "./SessionFormFields";
 
 const formatLocalTime = (value: Date) =>
-  dayjs(value).format("YYYY-MM-DD HH:mm A");
+  dayjs(value).format("MMM D, YYYY · HH:mm");
+
+const rangeHref = (range: SessionRange) => `/sessions?range=${range}`;
+
+const rangeTabs = [
+  { label: "This month", href: rangeHref("thisMonth") },
+  { label: "Last 7 days", href: rangeHref("last7Days") },
+  { label: "Year to date", href: rangeHref("yearToDate") },
+  { label: "All", href: rangeHref("all") },
+];
 
 const initialColumnVisibilityModel: GridColumnVisibilityModel = {
   id: false,
@@ -61,8 +67,6 @@ export default function SessionsDashboard({
   teachers,
   range,
 }: SessionsDashboardProps) {
-  const router = useRouter();
-  const pathname = usePathname();
   const mutate = useApiMutation();
   // `dialog` outlives `open` so a closing dialog keeps its content while it animates out.
   const [dialog, setDialog] = React.useState<DialogState | null>(null);
@@ -72,10 +76,6 @@ export default function SessionsDashboard({
     setOpen(true);
   };
   const closeDialog = () => setOpen(false);
-
-  const handleRangeChange = (event: SelectChangeEvent<SessionRange>) => {
-    router.push(`${pathname}?range=${event.target.value}`);
-  };
 
   const handleCreateSession = async (values: SessionFormValues) => {
     const created = await mutate({
@@ -118,7 +118,7 @@ export default function SessionsDashboard({
     },
     {
       field: "class",
-      headerName: "Class Name",
+      headerName: "Class",
       minWidth: 200,
       flex: 1,
       valueGetter: (_value, row) => row.class.name,
@@ -137,15 +137,15 @@ export default function SessionsDashboard({
     },
     {
       field: "startTime",
-      headerName: "Start Time",
-      minWidth: 120,
+      headerName: "Starts",
+      minWidth: 180,
       flex: 1,
       valueFormatter: (value) => (value ? formatLocalTime(value) : ""),
     },
     {
       field: "endTime",
-      headerName: "End Time",
-      minWidth: 120,
+      headerName: "Ends",
+      minWidth: 180,
       flex: 1,
       valueFormatter: (value) => (value ? formatLocalTime(value) : ""),
     },
@@ -154,16 +154,11 @@ export default function SessionsDashboard({
       headerName: "Status",
       minWidth: 110,
       flex: 1,
-      renderCell: ({ value }) =>
-        value === "Cancelled" ? (
-          <Chip label="Cancelled" size="small" color="warning" />
-        ) : (
-          value
-        ),
+      renderCell: ({ row }) => <StatusChip status={row.status} />,
     },
     {
       field: "action",
-      headerName: "Action",
+      headerName: "",
       minWidth: 70,
       maxWidth: 70,
       flex: 1,
@@ -176,16 +171,6 @@ export default function SessionsDashboard({
       ),
     },
   ];
-
-  const toolbarButtons = (
-    <IconButton
-      aria-label="Add session"
-      onClick={() => showDialog({ type: "create" })}
-      color="primary"
-    >
-      <AddBoxIcon />
-    </IconButton>
-  );
 
   const renderFields = (
     mode: "create" | "edit",
@@ -203,33 +188,30 @@ export default function SessionsDashboard({
 
   return (
     <>
-      <Box sx={{ width: "100%", height: "auto", overflow: "auto" }}>
-        <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
-          <FormControl sx={{ my: 1, minWidth: 150 }}>
-            <Select<SessionRange>
-              id="session-range-select"
-              value={range}
-              onChange={handleRangeChange}
-              inputProps={{ "aria-label": "Session date range" }}
-              style={{ height: "30px" }}
-            >
-              <MenuItem value="all">
-                <em>None</em>
-              </MenuItem>
-              <MenuItem value="last7Days">Last 7 days</MenuItem>
-              <MenuItem value="thisMonth">This month</MenuItem>
-              <MenuItem value="yearToDate">Year to date</MenuItem>
-            </Select>
-          </FormControl>
-        </Box>
-        <BaseDataGrid
-          data={sessions}
-          columns={columns}
-          getTogglableColumns={getTogglableColumns}
-          initialColumnVisibilityModel={initialColumnVisibilityModel}
-          additionalToolbarButtons={toolbarButtons}
-        />
-      </Box>
+      <PageHeader
+        title="Sessions"
+        description="Every lesson, its teacher, and whether it went ahead."
+        actions={
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => showDialog({ type: "create" })}
+          >
+            Add session
+          </Button>
+        }
+      />
+      <LinkTabs
+        tabs={rangeTabs}
+        value={rangeHref(range)}
+        ariaLabel="Date range"
+      />
+      <BaseDataGrid
+        data={sessions}
+        columns={columns}
+        getTogglableColumns={getTogglableColumns}
+        initialColumnVisibilityModel={initialColumnVisibilityModel}
+      />
       {dialog?.type === "create" && (
         <FormDialog
           open={open}
@@ -246,7 +228,7 @@ export default function SessionsDashboard({
         <FormDialog
           key={dialog.session.id}
           open={open}
-          title="Update session"
+          title="Edit session"
           initialValues={toSessionFormValues(dialog.session)}
           canSubmit={hasSessionTimes}
           onClose={closeDialog}

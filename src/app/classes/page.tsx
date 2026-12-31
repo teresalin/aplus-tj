@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
-import ChildCareIcon from "@mui/icons-material/ChildCare";
-import Grid from "@mui/material/Grid";
-import Link from "next/link";
-import Paper from "@mui/material/Paper";
-import SupportAgentIcon from "@mui/icons-material/SupportAgent";
-import TodayIcon from "@mui/icons-material/Today";
+import GroupIcon from "@mui/icons-material/GroupOutlined";
+import PersonIcon from "@mui/icons-material/PersonOutlined";
+import SchoolIcon from "@mui/icons-material/SchoolOutlined";
+import TodayIcon from "@mui/icons-material/TodayOutlined";
+import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
 import IconLabel from "@/components/IconLabel";
+import EmptyState from "@/components/EmptyState";
+import PageHeader from "@/components/layout/PageHeader";
+import LinkCard, { CardGrid } from "@/components/LinkCard";
 import { requirePageAccess } from "@/lib/authz";
 import { classService } from "@/modules/classes/class.service";
 import { CreateClassButton } from "@/modules/classes/components";
@@ -27,55 +29,41 @@ export default async function ClassesPage() {
 
   return (
     <>
-      <Grid container justifyContent="space-between" alignItems="center">
-        <Typography variant="h6" gutterBottom>
-          All Classes
-        </Typography>
-        <CreateClassButton grades={grades} teachers={teachers} />
-      </Grid>
-
-      {classes.length === 0 && (
-        <Paper variant="outlined" sx={{ my: 2, p: 2 }}>
-          No classes yet.
-        </Paper>
+      <PageHeader
+        title="Classes"
+        description="Who teaches what, when, and how full each class is."
+        actions={<CreateClassButton grades={grades} teachers={teachers} />}
+      />
+      {classes.length === 0 ? (
+        <EmptyState
+          icon={<SchoolIcon />}
+          title="No classes yet"
+          description="Add your first class to start scheduling sessions and enrolling students."
+        />
+      ) : (
+        <CardGrid>
+          {classes.map((row) => (
+            <LinkCard key={row.id} href={`/classes/${row.id}`} title={row.name}>
+              <Typography variant="body2" color="text.secondary">
+                {row.grade.name}
+              </Typography>
+              <Stack spacing={0.5} sx={{ mt: 1.5 }}>
+                <IconLabel icon={PersonIcon} label="Teacher">
+                  {row.teacher.person.name || "No teacher"}
+                </IconLabel>
+                <IconLabel icon={TodayIcon} label="Schedule">
+                  {row.schedules.length
+                    ? formatScheduleDays(row.schedules)
+                    : "No schedule"}
+                </IconLabel>
+                <IconLabel icon={GroupIcon} label="Students">
+                  {row._count.classStudents} of {row.capacity} students
+                </IconLabel>
+              </Stack>
+            </LinkCard>
+          ))}
+        </CardGrid>
       )}
-
-      {classes.map((row) => (
-        <Link href={`/classes/${row.id}`} key={row.id}>
-          <Paper sx={{ my: 2, p: 2 }}>
-            <Grid
-              container
-              spacing={2}
-              direction="row"
-              alignContent="center"
-              justifyContent="space-between"
-            >
-              <Grid container item alignContent="center" xs={12} md="auto">
-                <Typography>{row.name}</Typography>
-              </Grid>
-              <Grid container item justifyContent="flex-end" xs={12} md={5}>
-                <Grid item md={12} lg={3}>
-                  <IconLabel icon={TodayIcon} label="Schedule">
-                    {row.schedules.length
-                      ? formatScheduleDays(row.schedules)
-                      : "N/A"}
-                  </IconLabel>
-                </Grid>
-                <Grid item md={12} lg={5}>
-                  <IconLabel icon={SupportAgentIcon} label="Teacher">
-                    {row.teacher.person.name || "N/A"}
-                  </IconLabel>
-                </Grid>
-                <Grid item md={12} lg={3}>
-                  <IconLabel icon={ChildCareIcon} label="Students/Capacity">
-                    {row._count.classStudents}/{row.capacity}
-                  </IconLabel>
-                </Grid>
-              </Grid>
-            </Grid>
-          </Paper>
-        </Link>
-      ))}
     </>
   );
 }

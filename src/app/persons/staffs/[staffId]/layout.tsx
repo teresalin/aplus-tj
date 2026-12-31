@@ -24,8 +24,8 @@ export default async function StaffLayout({
 
   return (
     <div>
-      <BackButton href="/persons/staffs" />
-      <LinkTabs tabs={tabs} ariaLabel="Staffs Tabs" />
+      <BackButton href="/persons/staffs" label="Staff" />
+      <LinkTabs tabs={tabs} ariaLabel="Staff sections" />
       {children}
     </div>
   );

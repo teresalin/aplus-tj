@@ -1,13 +1,13 @@
 "use client";
 
-import AddBoxIcon from "@mui/icons-material/AddBox";
-import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
+import AddIcon from "@mui/icons-material/Add";
+import Button from "@mui/material/Button";
 import React from "react";
 import { GridColDef, GridColumnVisibilityModel } from "@mui/x-data-grid";
 
 import BaseDataGrid from "@/components/DataGrid";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import PageHeader from "@/components/layout/PageHeader";
 import FormDialog from "@/components/FormDialog";
 import LinkTabs from "@/components/navigation/LinkTabs";
 import RenderMenu from "@/components/grid/RenderMenu";
@@ -30,7 +30,7 @@ const filterHref = (filter: AssignmentFilter) =>
   `/assignments?filter=${encodeURIComponent(filter)}`;
 
 const filterTabs = ASSIGNMENT_FILTERS.map((filter) => ({
-  label: filter,
+  label: filter.charAt(0).toUpperCase() + filter.slice(1),
   href: filterHref(filter),
 }));
 
@@ -117,7 +117,7 @@ export default function AssignmentsDashboard({
     },
     {
       field: "name",
-      headerName: "Assignment Name",
+      headerName: "Assignment",
       minWidth: 200,
       flex: 1,
     },
@@ -136,21 +136,21 @@ export default function AssignmentsDashboard({
     },
     {
       field: "dueDate",
-      headerName: "Due Date",
+      headerName: "Due",
       minWidth: 120,
       flex: 1,
       valueFormatter: (value) => formatDate(value),
     },
     {
       field: "createdAt",
-      headerName: "Created On",
+      headerName: "Created on",
       minWidth: 120,
       flex: 1,
       valueFormatter: (value) => formatDate(value),
     },
     {
       field: "action",
-      headerName: "Action",
+      headerName: "",
       minWidth: 70,
       maxWidth: 70,
       flex: 1,
@@ -163,16 +163,6 @@ export default function AssignmentsDashboard({
       ),
     },
   ];
-
-  const toolbarButtons = (
-    <IconButton
-      aria-label="Add assignment"
-      onClick={() => showDialog({ type: "create" })}
-      color="primary"
-    >
-      <AddBoxIcon />
-    </IconButton>
-  );
 
   const renderFields = (
     values: AssignmentFormValues,
@@ -187,22 +177,30 @@ export default function AssignmentsDashboard({
 
   return (
     <>
-      <Box sx={{ width: "100%", height: "auto", overflow: "auto" }}>
-        <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
-          <LinkTabs
-            tabs={filterTabs}
-            value={filterHref(filter)}
-            ariaLabel="assignment tabs"
-          />
-        </Box>
-        <BaseDataGrid
-          data={assignments}
-          columns={columns}
-          getTogglableColumns={getTogglableColumns}
-          initialColumnVisibilityModel={initialColumnVisibilityModel}
-          additionalToolbarButtons={toolbarButtons}
-        />
-      </Box>
+      <PageHeader
+        title="Assignments"
+        description="Homework and tests, by due date."
+        actions={
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => showDialog({ type: "create" })}
+          >
+            Add assignment
+          </Button>
+        }
+      />
+      <LinkTabs
+        tabs={filterTabs}
+        value={filterHref(filter)}
+        ariaLabel="Due date"
+      />
+      <BaseDataGrid
+        data={assignments}
+        columns={columns}
+        getTogglableColumns={getTogglableColumns}
+        initialColumnVisibilityModel={initialColumnVisibilityModel}
+      />
       {dialog?.type === "create" && (
         <FormDialog
           open={open}
@@ -218,7 +216,7 @@ export default function AssignmentsDashboard({
         <FormDialog
           key={dialog.assignment.id}
           open={open}
-          title="Update Assignment"
+          title="Edit assignment"
           initialValues={toAssignmentFormValues(dialog.assignment)}
           onClose={closeDialog}
           onSubmit={(values) =>
@@ -231,7 +229,7 @@ export default function AssignmentsDashboard({
       {dialog?.type === "delete" && (
         <ConfirmDialog
           open={open}
-          title="Delete Assignment"
+          title="Delete assignment"
           message="Permanently delete this assignment and remove it from its corresponding class? You cannot undo this action."
           confirmLabel="Delete"
           onClose={closeDialog}

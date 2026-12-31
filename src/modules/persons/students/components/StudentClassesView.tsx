@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Box, Button, Grid, Paper, Stack, Typography } from "@mui/material";
-import AddBoxIcon from "@mui/icons-material/AddBox";
-import DoDisturbOnIcon from "@mui/icons-material/DoDisturbOn";
+import { Box, Button, Stack } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
+import SchoolIcon from "@mui/icons-material/SchoolOutlined";
 
+import EmptyState from "@/components/EmptyState";
+import Section, { DetailList } from "@/components/Section";
 import { useSnackbar } from "@/components/feedback/SnackbarProvider";
 import { formatDate } from "@/lib/dates";
 import type { ClassOption } from "@/modules/classes";
@@ -26,53 +28,39 @@ export default function StudentClassesView({ enrollments, classes }: Props) {
 
   return (
     <>
-      <Box sx={{ display: "flex", justifyContent: "flex-end" }} m={1}>
+      <Box sx={{ display: "flex", justifyContent: "flex-end", mb: 2 }}>
         <Button
-          startIcon={<AddBoxIcon />}
+          variant="contained"
+          startIcon={<AddIcon />}
           onClick={() => setIsDialogOpen(true)}
         >
-          Enroll in New Class
+          Enroll in class
         </Button>
       </Box>
-
       {enrollments.length === 0 ? (
-        <Paper variant="outlined" sx={{ p: 2 }}>
-          This student is not currently enrolled in any classes.
-        </Paper>
+        <EmptyState icon={<SchoolIcon />} title="Not enrolled in any classes" />
       ) : (
-        enrollments.map((enrollment) => (
-          <Paper key={enrollment.id} variant="outlined" sx={{ p: 2, my: 1 }}>
-            <Stack direction="row" justifyContent="space-between">
-              <Typography variant="h6">{enrollment.class.name}</Typography>
-              <Button
-                color="warning"
-                startIcon={<DoDisturbOnIcon />}
-                onClick={notImplemented}
-              >
-                Unenroll
-              </Button>
-            </Stack>
-            <Grid container spacing={2} mt={1}>
-              {[
-                ["Started On", formatDate(enrollment.startDate)],
-                ["Ended On", formatDate(enrollment.endDate)],
-              ].map(([label, value]) => (
-                <Grid item xs={12} md={4} key={label}>
-                  <Typography
-                    variant="body2"
-                    fontWeight={700}
-                    color="primary.main"
-                  >
-                    {label}
-                  </Typography>
-                  <Typography variant="body2">{value}</Typography>
-                </Grid>
-              ))}
-            </Grid>
-          </Paper>
-        ))
+        <Stack spacing={2}>
+          {enrollments.map((enrollment) => (
+            <Section
+              key={enrollment.id}
+              title={enrollment.class.name}
+              action={
+                <Button color="warning" onClick={notImplemented}>
+                  Unenroll
+                </Button>
+              }
+            >
+              <DetailList
+                items={[
+                  { label: "Started", value: formatDate(enrollment.startDate) },
+                  { label: "Ended", value: formatDate(enrollment.endDate) },
+                ]}
+              />
+            </Section>
+          ))}
+        </Stack>
       )}
-
       <ClassEnrollmentDialog
         open={isDialogOpen}
         onClose={() => setIsDialogOpen(false)}

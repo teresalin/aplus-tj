@@ -2,8 +2,9 @@
 
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import type { Dayjs } from "dayjs";
-import { FormControl, InputLabel, Select, MenuItem, Box } from "@mui/material";
+import { MenuItem, TextField } from "@mui/material";
 
+import FormSection from "@/components/FormSection";
 import FormDialog from "@/components/FormDialog";
 import type { ClassOption } from "@/modules/classes";
 
@@ -31,51 +32,40 @@ export default function ClassEnrollmentDialog({
   return (
     <FormDialog
       open={open}
-      title="Manage Enrollment"
+      title="Enroll in class"
       initialValues={emptyEnrollment}
       onClose={onClose}
       onSubmit={onSubmit}
     >
       {(values, setValues) => (
-        <>
-          <FormControl fullWidth margin="dense">
-            <InputLabel id="class-select-label">Select Class</InputLabel>
-            <Select
-              fullWidth
-              required
-              id="classId"
-              name="classId"
-              labelId="class-select-label"
-              label="Select Class"
-              value={values.classId}
-              onChange={(e) =>
-                setValues((prev) => ({ ...prev, classId: e.target.value }))
-              }
-            >
-              {classes.map((cls) => (
-                <MenuItem key={cls.id} value={cls.id}>
-                  {cls.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-          <Box mt={0.5}>
-            <DatePicker
-              label="Start Date"
-              format="YYYY-MM-DD"
-              value={values.startDate}
-              onChange={(date) =>
-                setValues((prev) => ({ ...prev, startDate: date }))
-              }
-              sx={{ marginTop: "8px", marginBottom: "4px", width: "100%" }}
-              slotProps={{
-                textField: {
-                  required: true,
-                },
-              }}
-            />
-          </Box>
-        </>
+        <FormSection>
+          <TextField
+            select
+            required
+            id="classId"
+            name="classId"
+            label="Class"
+            value={values.classId}
+            onChange={(e) =>
+              setValues((prev) => ({ ...prev, classId: e.target.value }))
+            }
+          >
+            {classes.map((cls) => (
+              <MenuItem key={cls.id} value={cls.id}>
+                {cls.name}
+              </MenuItem>
+            ))}
+          </TextField>
+          <DatePicker
+            label="Start date"
+            format="YYYY-MM-DD"
+            value={values.startDate}
+            onChange={(date) =>
+              setValues((prev) => ({ ...prev, startDate: date }))
+            }
+            slotProps={{ textField: { required: true } }}
+          />
+        </FormSection>
       )}
     </FormDialog>
   );

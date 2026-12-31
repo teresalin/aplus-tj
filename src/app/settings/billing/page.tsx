@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import SettingsIcon from "@mui/icons-material/SettingsOutlined";
 
+import EmptyState from "@/components/EmptyState";
 import { requirePageAccess } from "@/lib/authz";
 
 export const metadata: Metadata = { title: "Billing settings" };
@@ -7,9 +9,10 @@ export const metadata: Metadata = { title: "Billing settings" };
 export default async function BillingSettingsPage() {
   await requirePageAccess();
   return (
-    <div>
-      <h1>Billing Tab Content</h1>
-      {/* Add more content and functionality as needed */}
-    </div>
+    <EmptyState
+      icon={<SettingsIcon />}
+      title="No billing settings yet"
+      description="Billing settings will show here once there is something to configure."
+    />
   );
 }

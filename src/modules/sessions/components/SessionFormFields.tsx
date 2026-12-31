@@ -3,17 +3,12 @@
 import type { SessionStatus } from "@prisma/client";
 import { DateTimePicker } from "@mui/x-date-pickers";
 import React from "react";
-import Box from "@mui/material/Box";
 import dayjs, { type Dayjs } from "dayjs";
-import FormControl from "@mui/material/FormControl";
-import FormHelperText from "@mui/material/FormHelperText";
-import InputLabel from "@mui/material/InputLabel";
 import MenuItem from "@mui/material/MenuItem";
-import Select from "@mui/material/Select";
-import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 
+import FormSection, { fullRowSx } from "@/components/FormSection";
 import type { ClassOption } from "@/modules/classes";
 import type { StaffOption } from "@/modules/persons/staffs";
 import { SESSION_STATUSES, type Session } from "@/modules/sessions";
@@ -116,155 +111,112 @@ const SessionFormFields = ({
 
   return (
     <>
-      <Box mt="6px">
-        <FormControl fullWidth disabled={editing}>
-          <InputLabel id="class-select-label">Assign to a class</InputLabel>
-          <Select
-            fullWidth
-            required
-            variant="outlined"
-            id="class"
-            name="class"
-            label={"Assign to a class"}
-            labelId="class-select-label"
-            margin="dense"
-            value={classId}
-            onChange={(e) => handleInputChange("classId", e.target.value)}
-          >
-            {classes.map((item) => (
-              <MenuItem key={item.id} value={item.id}>
-                {item.name}
-              </MenuItem>
-            ))}
-          </Select>
-          {editing && (
-            <FormHelperText>
-              A session&apos;s class can&apos;t change, since its attendance
-              belongs to that class.
-            </FormHelperText>
-          )}
-        </FormControl>
-      </Box>
-      <Box mt="20px">
-        <FormControl fullWidth>
-          <InputLabel id="teacher-select-label">Teacher</InputLabel>
-          <Select
-            fullWidth
-            required={editing}
-            variant="outlined"
-            id="teacher"
-            name="teacher"
-            label="Teacher"
-            labelId="teacher-select-label"
-            value={teacherId}
-            onChange={(e) => handleInputChange("teacherId", e.target.value)}
-          >
-            {!editing && (
-              <MenuItem value="">
-                <em>Class&apos;s teacher</em>
-              </MenuItem>
-            )}
-            {teachers.map((teacher) => (
-              <MenuItem key={teacher.id} value={teacher.id}>
-                {teacher.name}
-              </MenuItem>
-            ))}
-          </Select>
-          <FormHelperText>
-            {editing
+      <FormSection>
+        <TextField
+          select
+          required
+          disabled={editing}
+          sx={fullRowSx}
+          helperText={
+            editing &&
+            "A session's class can't change, since its attendance belongs to that class."
+          }
+          id="class"
+          name="class"
+          label="Class"
+          value={classId}
+          onChange={(e) => handleInputChange("classId", e.target.value)}
+        >
+          {classes.map((item) => (
+            <MenuItem key={item.id} value={item.id}>
+              {item.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        <TextField
+          select
+          required={editing}
+          sx={fullRowSx}
+          helperText={
+            editing
               ? "Choose another teacher to record a substitute."
-              : "Leave blank to use the class's teacher."}
-          </FormHelperText>
-        </FormControl>
-      </Box>
-      <Box mt="20px">
-        <Stack direction="row" spacing={1}>
-          <DateTimePicker
-            label="Start Time"
-            slotProps={{
-              textField: {
-                required: true,
-              },
-            }}
-            value={startTime}
-            onChange={(dateTime) => handleInputChange("startTime", dateTime)}
-          />
-          <DateTimePicker
-            label="End Time"
-            slotProps={{
-              textField: {
-                required: true,
-              },
-            }}
-            value={endTime}
-            onChange={(dateTime) => handleInputChange("endTime", dateTime)}
-          />
-        </Stack>
+              : "Leave blank to use the class's teacher."
+          }
+          id="teacher"
+          name="teacher"
+          label="Teacher"
+          value={teacherId}
+          onChange={(e) => handleInputChange("teacherId", e.target.value)}
+        >
+          {!editing && (
+            <MenuItem value="">
+              <em>Class&apos;s teacher</em>
+            </MenuItem>
+          )}
+          {teachers.map((teacher) => (
+            <MenuItem key={teacher.id} value={teacher.id}>
+              {teacher.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        <DateTimePicker
+          label="Start time"
+          value={startTime}
+          onChange={(dateTime) => handleInputChange("startTime", dateTime)}
+          slotProps={{ textField: { required: true } }}
+        />
+        <DateTimePicker
+          label="End time"
+          value={endTime}
+          onChange={(dateTime) => handleInputChange("endTime", dateTime)}
+          slotProps={{ textField: { required: true } }}
+        />
         {!hasSessionTimes(session) && (
-          <Typography
-            color="error"
-            // Note: probably want to remove this in the future since it is not good practice
-            sx={{
-              fontSize: "0.75em",
-              letterSpacing: "0.03333em",
-              fontWeight: "400",
-              marginTop: 1,
-            }}
-          >
-            Start Time and End Time must be filled
+          <Typography variant="body2" color="text.secondary" sx={fullRowSx}>
+            Choose a start and end time to save.
           </Typography>
         )}
-      </Box>
+      </FormSection>
       {editing && (
-        <>
+        <FormSection title="Changes">
           <TextField
-            fullWidth
+            sx={fullRowSx}
+            helperText="Saved to the session's history if you change its time."
             id="changeReason"
             name="changeReason"
             label="Reason for time change"
-            margin="normal"
-            helperText="Saved to the session's history if you change its time."
             value={changeReason}
             onChange={(e) => handleInputChange("changeReason", e.target.value)}
           />
-          <Box mt="8px">
-            <FormControl fullWidth>
-              <InputLabel id="status-select-label">Status</InputLabel>
-              <Select
-                fullWidth
-                required
-                variant="outlined"
-                id="status"
-                name="status"
-                label="Status"
-                labelId="status-select-label"
-                value={status}
-                onChange={(e) =>
-                  handleInputChange("status", e.target.value as SessionStatus)
-                }
-              >
-                {SESSION_STATUSES.map((value) => (
-                  <MenuItem key={value} value={value}>
-                    {value}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          </Box>
+          <TextField
+            select
+            required
+            id="status"
+            name="status"
+            label="Status"
+            value={status}
+            onChange={(e) =>
+              handleInputChange("status", e.target.value as SessionStatus)
+            }
+          >
+            {SESSION_STATUSES.map((value) => (
+              <MenuItem key={value} value={value}>
+                {value}
+              </MenuItem>
+            ))}
+          </TextField>
           {status === "Cancelled" && (
             <TextField
-              fullWidth
               id="cancellationReason"
               name="cancellationReason"
               label="Cancellation reason"
-              margin="normal"
               value={cancellationReason}
               onChange={(e) =>
                 handleInputChange("cancellationReason", e.target.value)
               }
             />
           )}
-        </>
+        </FormSection>
       )}
     </>
   );

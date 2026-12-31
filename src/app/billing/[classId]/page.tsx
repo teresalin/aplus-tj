@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
+import PaymentsIcon from "@mui/icons-material/PaymentsOutlined";
 import { notFound } from "next/navigation";
-import Paper from "@mui/material/Paper";
-import Typography from "@mui/material/Typography";
 
-import BackButton from "@/components/BackButton";
+import EmptyState from "@/components/EmptyState";
+import PageHeader from "@/components/layout/PageHeader";
 import { requirePageAccess } from "@/lib/authz";
 import { isUuid } from "@/lib/ids";
 import { classService } from "@/modules/classes/class.service";
@@ -24,14 +24,17 @@ export default async function ClassBillingPage({
 
   return (
     <>
-      <BackButton href="/billing" />
-      <Typography variant="h6" gutterBottom>
-        Billing: {classDetail.name}
-      </Typography>
+      <PageHeader
+        title={classDetail.name}
+        description="Class billing"
+        back={{ href: "/billing", label: "Billing" }}
+      />
       {/* TODO: billing records per class have not been implemented yet. */}
-      <Paper variant="outlined" sx={{ p: 2 }}>
-        Billing records for this class are not available yet.
-      </Paper>
+      <EmptyState
+        icon={<PaymentsIcon />}
+        title="Billing isn't available yet"
+        description="Records for this class will show here once billing is ready."
+      />
     </>
   );
 }

@@ -1,22 +1,21 @@
 "use client";
 
 import React from "react";
-import DownloadForOfflineIcon from "@mui/icons-material/DownloadForOffline";
+import Box from "@mui/material/Box";
+import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
 import FilterListIcon from "@mui/icons-material/FilterList";
-import Grid from "@mui/material/Grid";
-import TableRowsIcon from "@mui/icons-material/TableRows";
-import ViewColumnIcon from "@mui/icons-material/ViewColumn";
+import TableRowsIcon from "@mui/icons-material/TableRowsOutlined";
+import ViewColumnIcon from "@mui/icons-material/ViewColumnOutlined";
 import {
-  GridToolbarContainer,
-  GridToolbarFilterButton,
   GridToolbarColumnsButton,
+  GridToolbarContainer,
   GridToolbarDensitySelector,
   GridToolbarExport,
+  GridToolbarFilterButton,
   GridToolbarQuickFilter,
 } from "@mui/x-data-grid";
 
 export interface CustomToolbarProps {
-  children?: React.ReactNode;
   setButtonEl: React.Dispatch<React.SetStateAction<HTMLButtonElement | null>>;
 }
 
@@ -27,33 +26,24 @@ declare module "@mui/x-data-grid" {
   }
 }
 
-const buttonSx = {
-  padding: 0,
-  minHeight: 0,
-  minWidth: 0,
-  borderRadius: 5,
-  "& .MuiButton-startIcon": {
-    "& > *:first-of-type": { fontSize: 24 },
-    margin: 0,
-    padding: "4px",
-  },
-};
+const buttonSx = { color: "text.secondary", minHeight: 36, px: 1.25 };
 
-function CustomToolBar({ children, setButtonEl }: CustomToolbarProps) {
+export default function CustomToolBar({ setButtonEl }: CustomToolbarProps) {
   return (
     <GridToolbarContainer
-      sx={{ direction: "row", justifyContent: "space-between" }}
+      sx={{ justifyContent: "space-between", gap: 1, p: 1.5 }}
     >
-      <Grid item>
-        <GridToolbarQuickFilter sx={{ marginLeft: 1 }} />
-      </Grid>
-      <Grid item>
-        {children}
+      <GridToolbarQuickFilter
+        variant="outlined"
+        size="small"
+        sx={{ p: 0, width: { xs: "100%", sm: 260 } }}
+      />
+      <Box sx={{ display: "flex", flexWrap: "wrap" }}>
         <GridToolbarColumnsButton
           ref={setButtonEl}
           slotProps={{
             button: { startIcon: <ViewColumnIcon />, sx: buttonSx },
-            tooltip: { title: "Column visibility" },
+            tooltip: { title: "Choose columns" },
           }}
         />
         <GridToolbarFilterButton
@@ -65,18 +55,16 @@ function CustomToolBar({ children, setButtonEl }: CustomToolbarProps) {
         <GridToolbarDensitySelector
           slotProps={{
             button: { startIcon: <TableRowsIcon />, sx: buttonSx },
-            tooltip: { title: "Density" },
+            tooltip: { title: "Row height" },
           }}
         />
         <GridToolbarExport
           slotProps={{
-            button: { startIcon: <DownloadForOfflineIcon />, sx: buttonSx },
+            button: { startIcon: <DownloadIcon />, sx: buttonSx },
             tooltip: { title: "Export" },
           }}
         />
-      </Grid>
+      </Box>
     </GridToolbarContainer>
   );
 }
-
-export default CustomToolBar;

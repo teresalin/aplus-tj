@@ -26,6 +26,15 @@ export class SessionService {
     });
   }
 
+  /** Sessions starting from `from` up to `to`, soonest first. */
+  async getBetween(from: Date, to: Date) {
+    return await prisma.session.findMany({
+      where: { class: { active: true }, startTime: { gte: from, lt: to } },
+      include: sessionInclude,
+      orderBy: { startTime: "asc" },
+    });
+  }
+
   /**
    * The session plus its class roster, split into present and absent
    * students, and its time changes. Nobody is absent from a cancelled session.

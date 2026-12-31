@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import Grid from "@mui/material/Grid";
+import Button from "@mui/material/Button";
+import PageIcon from "@mui/icons-material/PaymentsOutlined";
 import Link from "next/link";
-import Paper from "@mui/material/Paper";
-import Typography from "@mui/material/Typography";
 
+import EmptyState from "@/components/EmptyState";
+import PageHeader from "@/components/layout/PageHeader";
+import LinkCard, { CardGrid } from "@/components/LinkCard";
 import { requirePageAccess } from "@/lib/authz";
 import { classService } from "@/modules/classes/class.service";
 
@@ -15,23 +17,32 @@ export default async function BillingPage() {
 
   return (
     <>
-      <Grid container justifyContent="space-between" alignItems="center">
-        <Typography variant="h6" gutterBottom>
-          Billing
-        </Typography>
-      </Grid>
-      {classes.length === 0 && (
-        <Paper variant="outlined" sx={{ my: 2, p: 2 }}>
-          No classes yet.
-        </Paper>
+      <PageHeader
+        title="Billing"
+        description="Choose a class to see its billing."
+      />
+      {classes.length === 0 ? (
+        <EmptyState
+          icon={<PageIcon />}
+          title="No classes yet"
+          description="Add a class first, then come back here."
+          action={
+            <Button component={Link} href="/classes" variant="outlined">
+              Go to classes
+            </Button>
+          }
+        />
+      ) : (
+        <CardGrid>
+          {classes.map((row) => (
+            <LinkCard
+              key={row.id}
+              href={`/billing/${row.id}`}
+              title={row.name}
+            />
+          ))}
+        </CardGrid>
       )}
-      {classes.map((row) => (
-        <Link href={`/billing/${row.id}`} key={row.id}>
-          <Paper sx={{ my: 2, p: 2 }}>
-            <Typography>{row.name}</Typography>
-          </Paper>
-        </Link>
-      ))}
     </>
   );
 }

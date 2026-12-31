@@ -1,5 +1,6 @@
 "use client";
 
+import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
@@ -25,7 +26,7 @@ interface FormDialogProps<V> {
 }
 
 /**
- * A dialog wrapping a form with Cancel/Submit actions. The form's state lives
+ * A dialog wrapping a form with Cancel/Save actions. The form's state lives
  * inside the dialog content, which MUI unmounts while the dialog is closed, so
  * every opening starts fresh from `initialValues` and no reset logic is needed.
  */
@@ -37,7 +38,13 @@ export default function FormDialog<V>({
   const titleId = React.useId();
 
   return (
-    <Dialog open={open} onClose={onClose} aria-labelledby={titleId}>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      aria-labelledby={titleId}
+      maxWidth="sm"
+      fullWidth
+    >
       <FormDialogContent
         titleId={titleId}
         onClose={onClose}
@@ -66,15 +73,26 @@ function FormDialogContent<V>({
   };
 
   return (
-    <form onSubmit={handleSubmit}>
+    // A flex column, so long forms scroll while the buttons stay in view.
+    <Box
+      component="form"
+      onSubmit={handleSubmit}
+      sx={{ display: "flex", flexDirection: "column", minHeight: 0 }}
+    >
       <DialogTitle id={titleId}>{title}</DialogTitle>
       <DialogContent>{children(values, setValues)}</DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
-        <Button type="submit" disabled={submitting || !complete}>
-          Submit
+        <Button color="inherit" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          variant="contained"
+          disabled={submitting || !complete}
+        >
+          {submitting ? "Saving…" : "Save"}
         </Button>
       </DialogActions>
-    </form>
+    </Box>
   );
 }

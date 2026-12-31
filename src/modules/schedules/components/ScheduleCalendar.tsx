@@ -1,267 +1,158 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { Calendar, Views, dayjsLocalizer, type View } from "react-big-calendar";
 import "react-big-calendar/lib/css/react-big-calendar.css";
+import Box from "@mui/material/Box";
 import dayjs from "dayjs";
+import Skeleton from "@mui/material/Skeleton";
+import { alpha, type Theme } from "@mui/material/styles";
+import useMediaQuery from "@mui/material/useMediaQuery";
 // Registers the locale; the calendar opts into it via its `culture` prop.
 import "dayjs/locale/zh-tw";
 
-const localizer = dayjsLocalizer(dayjs);
+import { useHydrated } from "@/hooks/use-hydrated";
 
-interface CalendarEvent {
-  id: number;
+const localizer = dayjsLocalizer(dayjs);
+const views = Object.values(Views) as View[];
+// "Work Week" is left out so the buttons fit a phone.
+const narrowViews = views.filter((view) => view !== Views.WORK_WEEK);
+const CALENDAR_HEIGHT = 700;
+const dayStart = new Date(1970, 0, 1, 8);
+
+interface CalendarSession {
+  id: string;
   title: string;
   start: Date;
   end: Date;
-  allDay?: boolean;
-  desc?: string;
-  isSchedule?: boolean;
+  cancelled: boolean;
 }
 
-// Sample data until schedules are loaded from the database.
-const backgroundEvents: CalendarEvent[] = [
-  {
-    id: 0,
-    title: "Available for Clients",
-    start: new Date(2023, 3, 13, 6),
-    end: new Date(2023, 3, 13, 18),
-  },
-];
+/** Replaces the library's fixed light colours with the theme's. */
+const calendarSx = (theme: Theme) => {
+  const { palette } = theme;
+  const line = `1px solid ${palette.divider}`;
+  return {
+    height: CALENDAR_HEIGHT,
+    p: { xs: 1.5, sm: 2.5 },
+    border: line,
+    borderRadius: 1.4,
+    bgcolor: "background.paper",
+    "& .rbc-toolbar": { gap: 1.5, mb: 2, fontSize: 15 },
+    "& .rbc-toolbar .rbc-toolbar-label": { fontSize: 18, fontWeight: 700 },
+    "& .rbc-toolbar button": {
+      minHeight: 38,
+      px: { xs: 1, sm: 1.5 },
+      font: "inherit",
+      fontWeight: 600,
+      cursor: "pointer",
+      color: palette.text.primary,
+      borderColor: palette.divider,
+      "&:hover, &:focus": {
+        color: palette.text.primary,
+        backgroundColor: palette.action.hover,
+        borderColor: palette.divider,
+      },
+      "&:focus-visible": { outline: `2px solid ${palette.primary.main}` },
+      "&.rbc-active, &.rbc-active:hover, &.rbc-active:focus": {
+        color: palette.primary.contrastText,
+        backgroundColor: palette.primary.main,
+        borderColor: palette.primary.main,
+        boxShadow: "none",
+      },
+    },
+    [[
+      "& .rbc-month-view",
+      "& .rbc-time-view",
+      "& .rbc-agenda-view table.rbc-agenda-table",
+      "& .rbc-header",
+      "& .rbc-header + .rbc-header",
+      "& .rbc-month-row + .rbc-month-row",
+      "& .rbc-day-bg + .rbc-day-bg",
+      "& .rbc-time-content",
+      "& .rbc-time-content > * + * > *",
+      "& .rbc-time-header-content",
+      "& .rbc-time-header.rbc-overflowing",
+      "& .rbc-timeslot-group",
+      "& .rbc-day-slot .rbc-time-slot",
+      "& .rbc-agenda-view table.rbc-agenda-table tbody > tr + tr",
+      "& .rbc-agenda-view table.rbc-agenda-table tbody > tr > td + td",
+      "& .rbc-agenda-view table.rbc-agenda-table thead > tr > th",
+    ].join(", ")]: { borderColor: palette.divider },
+    "& .rbc-header": {
+      py: 1,
+      fontSize: 13,
+      fontWeight: 600,
+      color: palette.text.secondary,
+    },
+    "& .rbc-date-cell": { p: 0.75, fontSize: 13 },
+    "& .rbc-off-range": { color: palette.text.disabled },
+    "& .rbc-off-range-bg": { backgroundColor: palette.action.hover },
+    "& .rbc-today": { backgroundColor: alpha(palette.primary.main, 0.1) },
+    "& .rbc-event, & .rbc-day-slot .rbc-background-event": {
+      border: "none",
+      borderRadius: 0.6,
+      fontSize: 13,
+      fontWeight: 600,
+      color: palette.primary.contrastText,
+      backgroundColor: palette.primary.main,
+    },
+    "& .rbc-agenda-view .rbc-event": {
+      color: palette.text.primary,
+      backgroundColor: "transparent",
+    },
+    "& .rbc-event.cancelled, & .rbc-agenda-view .cancelled": {
+      color: palette.text.secondary,
+      backgroundColor: palette.action.selected,
+      textDecoration: "line-through",
+    },
+    "& .rbc-show-more": {
+      color: palette.primary.main,
+      backgroundColor: "transparent",
+    },
+    "& .rbc-overlay": {
+      color: palette.text.primary,
+      backgroundColor: palette.background.paper,
+      borderColor: palette.divider,
+    },
+    "& .rbc-overlay-header": { borderColor: palette.divider },
+    "& .rbc-current-time-indicator": {
+      backgroundColor: palette.secondary.main,
+    },
+  };
+};
 
-const events: CalendarEvent[] = [
-  {
-    id: 0,
-    title: "All Day Event very long title",
-    allDay: true,
-    start: new Date(2023, 9, 0),
-    end: new Date(2023, 9, 1),
-  },
-  {
-    id: 1,
-    title: "Long Event",
-    start: new Date(2023, 3, 7),
-    end: new Date(2023, 3, 10),
-  },
+export default function ScheduleCalendar({
+  sessions,
+}: {
+  sessions: CalendarSession[];
+}) {
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const narrow = useMediaQuery<Theme>((theme) => theme.breakpoints.down("sm"), {
+    noSsr: true,
+  });
 
-  {
-    id: 2,
-    title: "DTS STARTS",
-    start: new Date(2023, 2, 13, 0, 0, 0),
-    end: new Date(2023, 2, 20, 0, 0, 0),
-  },
+  if (!hydrated) {
+    return <Skeleton variant="rounded" height={CALENDAR_HEIGHT} />;
+  }
 
-  {
-    id: 3,
-    title: "DTS ENDS",
-    start: new Date(2023, 10, 6, 0, 0, 0),
-    end: new Date(2023, 10, 13, 0, 0, 0),
-  },
-
-  {
-    id: 4,
-    title: "Some Event",
-    start: new Date(2023, 3, 9, 0, 0, 0),
-    end: new Date(2023, 3, 10, 0, 0, 0),
-  },
-  {
-    id: 5,
-    title: "Conference",
-    start: new Date(2023, 3, 11),
-    end: new Date(2023, 3, 13),
-    desc: "Big conference for important people",
-  },
-  {
-    id: 6,
-    title: "Meeting",
-    start: new Date(2023, 3, 12, 10, 30, 0, 0),
-    end: new Date(2023, 3, 12, 12, 30, 0, 0),
-    desc: "Pre-meeting meeting, to prepare for the meeting",
-  },
-  {
-    id: 7,
-    title: "Lunch",
-    start: new Date(2023, 3, 12, 12, 0, 0, 0),
-    end: new Date(2023, 3, 12, 13, 0, 0, 0),
-    desc: "Power lunch",
-  },
-  {
-    id: 8,
-    title: "Meeting",
-    start: new Date(2023, 3, 12, 14, 0, 0, 0),
-    end: new Date(2023, 3, 12, 15, 0, 0, 0),
-  },
-  {
-    id: 9,
-    title: "Happy Hour",
-    start: new Date(2023, 3, 12, 17, 0, 0, 0),
-    end: new Date(2023, 3, 12, 17, 30, 0, 0),
-    desc: "Most important meal of the day",
-  },
-  {
-    id: 10,
-    title: "Dinner",
-    start: new Date(2023, 3, 12, 20, 0, 0, 0),
-    end: new Date(2023, 3, 12, 21, 0, 0, 0),
-  },
-  {
-    id: 11,
-    title: "Planning Meeting with Paige",
-    isSchedule: true,
-    start: new Date(2023, 3, 13, 8, 0, 0),
-    end: new Date(2023, 3, 13, 10, 30, 0),
-  },
-  {
-    id: 11.1,
-    title: "Inconvenient Conference Call",
-    start: new Date(2023, 3, 13, 9, 30, 0),
-    end: new Date(2023, 3, 13, 12, 0, 0),
-  },
-  {
-    id: 11.2,
-    title: "Project Kickoff - Lou's Shoes",
-    start: new Date(2023, 3, 13, 11, 30, 0),
-    end: new Date(2023, 3, 13, 14, 0, 0),
-  },
-  {
-    id: 11.3,
-    title: "Quote Follow-up - Tea by Tina",
-    start: new Date(2023, 3, 13, 15, 30, 0),
-    end: new Date(2023, 3, 13, 16, 0, 0),
-  },
-  {
-    id: 12,
-    title: "Late Night Event",
-    start: new Date(2023, 3, 17, 19, 30, 0),
-    end: new Date(2023, 3, 18, 2, 0, 0),
-  },
-  {
-    id: 12.5,
-    title: "Late Same Night Event",
-    start: new Date(2023, 3, 17, 19, 30, 0),
-    end: new Date(2023, 3, 17, 23, 30, 0),
-  },
-  {
-    id: 13,
-    title: "Multi-day Event",
-    start: new Date(2023, 3, 20, 19, 30, 0),
-    end: new Date(2023, 3, 22, 2, 0, 0),
-  },
-  {
-    id: 14,
-    title: "Today",
-    start: new Date(new Date().setHours(new Date().getHours() - 3)),
-    end: new Date(new Date().setHours(new Date().getHours() + 3)),
-  },
-  {
-    id: 15,
-    title: "Point in Time Event",
-    start: new Date(),
-    end: new Date(),
-  },
-  {
-    id: 16,
-    title: "Video Record",
-    start: new Date(2023, 3, 14, 15, 30, 0),
-    end: new Date(2023, 3, 14, 19, 0, 0),
-  },
-  {
-    id: 17,
-    title: "Dutch Song Producing",
-    start: new Date(2023, 3, 14, 16, 30, 0),
-    end: new Date(2023, 3, 14, 20, 0, 0),
-  },
-  {
-    id: 18,
-    title: "Itaewon Meeting",
-    start: new Date(2023, 3, 14, 16, 30, 0),
-    end: new Date(2023, 3, 14, 17, 30, 0),
-  },
-  {
-    id: 19,
-    title: "Online Coding Test",
-    start: new Date(2023, 3, 14, 17, 30, 0),
-    end: new Date(2023, 3, 14, 20, 30, 0),
-  },
-  {
-    id: 20,
-    title: "An overlapped Event",
-    start: new Date(2023, 3, 14, 17, 0, 0),
-    end: new Date(2023, 3, 14, 18, 30, 0),
-  },
-  {
-    id: 21,
-    title: "Phone Interview",
-    start: new Date(2023, 3, 14, 17, 0, 0),
-    end: new Date(2023, 3, 14, 18, 30, 0),
-  },
-  {
-    id: 22,
-    title: "Cooking Class",
-    start: new Date(2023, 3, 14, 17, 30, 0),
-    end: new Date(2023, 3, 14, 19, 0, 0),
-  },
-  {
-    id: 23,
-    title: "Go to the gym",
-    start: new Date(2023, 3, 14, 18, 30, 0),
-    end: new Date(2023, 3, 14, 20, 0, 0),
-  },
-  {
-    id: 24,
-    title: "DST ends on this day (Europe)",
-    start: new Date(2022, 9, 30, 0, 0, 0),
-    end: new Date(2022, 9, 30, 4, 30, 0),
-  },
-  {
-    id: 25,
-    title: "DST ends on this day (America)",
-    start: new Date(2022, 10, 6, 0, 0, 0),
-    end: new Date(2022, 10, 6, 4, 30, 0),
-  },
-  {
-    id: 26,
-    title: "DST starts on this day (America)",
-    start: new Date(2023, 2, 12, 0, 0, 0),
-    end: new Date(2023, 2, 12, 4, 30, 0),
-  },
-  {
-    id: 27,
-    title: "DST starts on this day (Europe)",
-    start: new Date(2023, 2, 26, 0, 0, 0),
-    end: new Date(2023, 2, 26, 4, 30, 0),
-  },
-];
-
-const views = Object.values(Views) as View[];
-const defaultDate = new Date(2023, 3, 1);
-// Last visible time slot: 23:00.
-const max = dayjs(new Date(2023, 17, 1))
-  .endOf("day")
-  .subtract(1, "hour")
-  .toDate();
-
-export default function ScheduleCalendar() {
   return (
-    <div style={{ height: 600 }}>
-      <Calendar<CalendarEvent>
-        backgroundEvents={backgroundEvents}
+    <Box sx={calendarSx}>
+      <Calendar<CalendarSession>
         culture="zh-tw"
-        defaultDate={defaultDate}
-        events={events}
-        localizer={localizer}
-        max={max}
-        showMultiDayTimes
-        step={60}
-        views={views}
-        eventPropGetter={(event) => ({
-          style: {
-            backgroundColor: event.isSchedule ? "#8dcdec" : "lightgrey",
-            color: "black",
-            borderRadius: "0px",
-            border: "none",
-          },
+        // A month doesn't fit a phone; the agenda lists the same sessions.
+        defaultView={narrow ? Views.AGENDA : Views.MONTH}
+        eventPropGetter={({ cancelled }) => ({
+          className: cancelled ? "cancelled" : undefined,
         })}
+        events={sessions}
+        localizer={localizer}
+        onSelectEvent={(session) => router.push(`/sessions/${session.id}`)}
+        popup
+        scrollToTime={dayStart}
+        views={narrow ? narrowViews : views}
       />
-    </div>
+    </Box>
   );
 }

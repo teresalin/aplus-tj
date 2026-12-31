@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Box from "@mui/material/Box";
-import Grid from "@mui/material/Grid";
-import Typography from "@mui/material/Typography";
 
-import BackButton from "@/components/BackButton";
+import PageHeader from "@/components/layout/PageHeader";
 import { requirePageAccess } from "@/lib/authz";
 import { isUuid } from "@/lib/ids";
 import { parseWeekParam } from "@/modules/attendance";
@@ -32,20 +29,16 @@ export default async function ClassAttendancePage({
 
   return (
     <>
-      <BackButton href="/attendance" />
-      {/* Use Grid here for margin and padding consistency with other pages */}
-      <Grid container>
-        <Typography variant="h6" gutterBottom>
-          Attendance: {attendance.class.name}
-        </Typography>
-      </Grid>
-      <Box sx={{ width: "100%", height: "auto", overflow: "auto" }}>
-        <WeeklyAttendanceGrid
-          classId={attendance.class.id}
-          dates={attendance.dates}
-          rows={attendance.rows}
-        />
-      </Box>
+      <PageHeader
+        title={attendance.class.name}
+        description="Weekly attendance"
+        back={{ href: "/attendance", label: "Attendance" }}
+      />
+      <WeeklyAttendanceGrid
+        classId={attendance.class.id}
+        dates={attendance.dates}
+        rows={attendance.rows}
+      />
     </>
   );
 }

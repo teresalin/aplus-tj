@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
+import SchoolIcon from "@mui/icons-material/SchoolOutlined";
 import { notFound } from "next/navigation";
-import Link from "next/link";
-import Paper from "@mui/material/Paper";
-import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
+import EmptyState from "@/components/EmptyState";
+import LinkCard, { CardGrid } from "@/components/LinkCard";
 import { requirePageAccess } from "@/lib/authz";
 import { isUuid } from "@/lib/ids";
 import { staffService } from "@/modules/persons/staffs/staff.service";
@@ -26,23 +26,16 @@ export default async function StaffClassesPage({
   const classes = staff.classes.filter((cls) => cls.active);
 
   return classes.length === 0 ? (
-    <Paper variant="outlined" sx={{ p: 2, my: 1 }}>
-      This staff member is not currently teaching any classes.
-    </Paper>
+    <EmptyState icon={<SchoolIcon />} title="Not teaching any classes" />
   ) : (
-    <>
+    <CardGrid>
       {classes.map((cls) => (
-        <Link key={cls.id} href={`/classes/${cls.id}`}>
-          <Paper variant="outlined" sx={{ p: 2, my: 1 }}>
-            <Stack direction="row" justifyContent="space-between">
-              <Typography variant="h6">{cls.name}</Typography>
-              <Typography variant="body2" color="text.secondary">
-                {cls.grade.name}
-              </Typography>
-            </Stack>
-          </Paper>
-        </Link>
+        <LinkCard key={cls.id} href={`/classes/${cls.id}`} title={cls.name}>
+          <Typography variant="body2" color="text.secondary">
+            {cls.grade.name}
+          </Typography>
+        </LinkCard>
       ))}
-    </>
+    </CardGrid>
   );
 }

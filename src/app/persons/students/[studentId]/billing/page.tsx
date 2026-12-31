@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import PaymentsIcon from "@mui/icons-material/PaymentsOutlined";
+import Stack from "@mui/material/Stack";
 import { notFound } from "next/navigation";
-import Paper from "@mui/material/Paper";
 
+import EmptyState from "@/components/EmptyState";
 import { requirePageAccess } from "@/lib/authz";
 import { isUuid } from "@/lib/ids";
 import { PersonHeader } from "@/modules/persons/components/PersonDetails";
@@ -22,15 +24,17 @@ export default async function StudentBillingPage({
   if (!student) notFound();
 
   return (
-    <>
+    <Stack spacing={2}>
       <PersonHeader
         person={student.person}
         subtitle={student.person.preferredName}
       />
       {/* TODO: show the student's billing records once billing is implemented. */}
-      <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
-        Billing records for this student are not available yet.
-      </Paper>
-    </>
+      <EmptyState
+        icon={<PaymentsIcon />}
+        title="Billing isn't available yet"
+        description="This student's records will show here once billing is ready."
+      />
+    </Stack>
   );
 }

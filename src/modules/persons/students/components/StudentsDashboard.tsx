@@ -2,11 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import React from "react";
-import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
-import AddBoxIcon from "@mui/icons-material/AddBox";
+import Button from "@mui/material/Button";
+import AddIcon from "@mui/icons-material/Add";
 
 import BaseDataGrid from "@/components/DataGrid";
+import PageHeader from "@/components/layout/PageHeader";
 import FormDialog from "@/components/FormDialog";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import type { Grade } from "@/modules/grades";
@@ -46,34 +46,34 @@ export default function StudentsDashboard({
     if (created) setIsCreateDialogOpen(false);
   };
 
-  const toolbarButtons = (
-    <IconButton
-      aria-label="Add student"
-      onClick={() => setIsCreateDialogOpen(true)}
-      color="primary"
-    >
-      <AddBoxIcon />
-    </IconButton>
-  );
-
   return (
     <>
-      <Box sx={{ width: "100%", height: "auto", overflow: "auto" }}>
-        <PersonsTabs />
-        <BaseDataGrid
-          data={students}
-          columns={columns}
-          onRowClick={(params) =>
-            router.push(`/persons/students/${params.id}/details`)
-          }
-          getTogglableColumns={getTogglablePersonColumns}
-          initialColumnVisibilityModel={personColumnVisibility}
-          additionalToolbarButtons={toolbarButtons}
-        />
-      </Box>
+      <PageHeader
+        title="People"
+        description="Students, their parents, and your staff."
+        actions={
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => setIsCreateDialogOpen(true)}
+          >
+            Add student
+          </Button>
+        }
+      />
+      <PersonsTabs />
+      <BaseDataGrid
+        data={students}
+        columns={columns}
+        onRowClick={(params) =>
+          router.push(`/persons/students/${params.id}/details`)
+        }
+        getTogglableColumns={getTogglablePersonColumns}
+        initialColumnVisibilityModel={personColumnVisibility}
+      />
       <FormDialog
         open={isCreateDialogOpen}
-        title="New Student"
+        title="New student"
         initialValues={emptyStudentFormValues}
         onClose={() => setIsCreateDialogOpen(false)}
         onSubmit={handleCreateStudent}
