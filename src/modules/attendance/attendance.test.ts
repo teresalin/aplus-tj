@@ -36,8 +36,18 @@ describe("week helpers", () => {
 });
 
 describe("buildAttendanceRows", () => {
-  const alice = { id: "alice", person: { name: "Chen Alice" } };
-  const bob = { id: "bob", person: { name: "Lin Bob" } };
+  const enrolled = (
+    id: string,
+    name: string,
+    startDate = "2026-01-01",
+    endDate?: string,
+  ) => ({
+    startDate: new Date(startDate),
+    endDate: endDate ? new Date(endDate) : null,
+    student: { id, person: { name } },
+  });
+  const alice = enrolled("alice", "Chen Alice");
+  const bob = enrolled("bob", "Lin Bob");
   const sessions = [
     {
       startTime: new Date("2026-09-28T10:00:00.000Z"),
@@ -59,6 +69,32 @@ describe("buildAttendanceRows", () => {
         attendance: { "2026-09-28": "Absent", "2026-09-30": "Absent" },
       },
     ]);
+  });
+
+  it("leaves sessions outside a student's enrollment blank", () => {
+    const [joined, left] = buildAttendanceRows(
+      [
+        enrolled("joined", "Wu Joined", "2026-09-29"),
+        enrolled("left", "Wu Left", "2026-01-01", "2026-09-28"),
+      ],
+      sessions,
+    );
+    expect(joined.attendance).toEqual({ "2026-09-30": "Absent" });
+    expect(left.attendance).toEqual({ "2026-09-28": "Absent" });
+  });
+
+  it("covers every enrollment of a student who left and came back", () => {
+    const [row] = buildAttendanceRows(
+      [
+        enrolled("back", "Wu Back", "2026-01-01", "2026-09-28"),
+        enrolled("back", "Wu Back", "2026-09-30"),
+      ],
+      sessions,
+    );
+    expect(row.attendance).toEqual({
+      "2026-09-28": "Absent",
+      "2026-09-30": "Absent",
+    });
   });
 
   it("lists a student with several enrollments once", () => {

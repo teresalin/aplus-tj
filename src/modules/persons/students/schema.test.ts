@@ -90,9 +90,14 @@ describe("UpdateStudentSchema", () => {
     expect(UpdateStudentSchema.parse({ email: "" })).toEqual({ email: null });
   });
 
-  it("allows clearing the departure date with null", () => {
-    expect(UpdateStudentSchema.parse({ departureDate: null })).toEqual({
-      departureDate: null,
+  it("clears the preferred name when it is sent blank", () => {
+    expect(UpdateStudentSchema.parse({ preferredName: " " })).toEqual({
+      preferredName: null,
     });
+  });
+
+  it("allows clearing the departure date with null", () => {
+    const dates = { admissionDate: "2025-01-01", departureDate: null };
+    expect(UpdateStudentSchema.parse(dates).departureDate).toBeNull();
   });
 });

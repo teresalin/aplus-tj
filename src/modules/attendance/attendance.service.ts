@@ -32,6 +32,8 @@ export class AttendanceService {
             ...activeEnrollmentWhere(weekStart),
           },
           select: {
+            startDate: true,
+            endDate: true,
             student: {
               select: { id: true, person: { select: { name: true } } },
             },
@@ -56,10 +58,7 @@ export class AttendanceService {
     return {
       class: { id: cls.id, name: cls.name },
       dates: weekDates(weekStart),
-      rows: buildAttendanceRows(
-        cls.classStudents.map(({ student }) => student),
-        cls.sessions,
-      ),
+      rows: buildAttendanceRows(cls.classStudents, cls.sessions),
     };
   }
 }

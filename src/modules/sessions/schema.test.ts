@@ -23,6 +23,20 @@ describe("CreateSessionSchema", () => {
   });
 });
 
+describe("session times", () => {
+  it.each([
+    ["create", CreateSessionSchema, { classId }],
+    ["update", UpdateSessionSchema, { teacherId, status: "Scheduled" }],
+  ] as const)("must end after they start (%s)", (_name, schema, input) => {
+    for (const endTime of [times.startTime, "2026-10-10T08:00:00.000Z"]) {
+      const result = schema.safeParse({ ...input, ...times, endTime });
+      expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(
+        ["endTime"],
+      );
+    }
+  });
+});
+
 describe("UpdateSessionSchema", () => {
   const update = { teacherId, ...times, status: "Scheduled" };
 

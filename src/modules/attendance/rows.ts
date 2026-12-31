@@ -1,9 +1,11 @@
 import { formatDate } from "@/lib/dates";
+import { isEnrolledAt } from "@/modules/sessions/roster";
 import type { AttendanceRow } from "./types";
 
-interface EnrolledStudent {
-  id: string;
-  person: { name: string };
+interface Enrollment {
+  startDate: Date;
+  endDate: Date | null;
+  student: { id: string; person: { name: string } };
 }
 
 interface WeekSession {
@@ -13,23 +15,31 @@ interface WeekSession {
 
 /**
  * One grid row per enrolled student, marking each of the week's sessions
- * (keyed by UTC date) as Present or Absent. A student enrolled more than once
- * appears once.
+ * (keyed by UTC date) as Present or Absent. Sessions the student missed while
+ * not enrolled are left out. A student enrolled more than once appears once.
  */
 export function buildAttendanceRows(
-  students: EnrolledStudent[],
+  enrollments: Enrollment[],
   sessions: WeekSession[],
 ): AttendanceRow[] {
   const rows = new Map<string, AttendanceRow>();
 
-  for (const student of students) {
+  for (const { student } of enrollments) {
     if (rows.has(student.id)) continue;
+
+    const periods = enrollments.filter((e) => e.student.id === student.id);
 
     const attendance: AttendanceRow["attendance"] = {};
     for (const session of sessions) {
       const attended = session.attendances.some(
         (record) => record.studentId === student.id,
       );
+      if (
+        !attended &&
+        !periods.some((period) => isEnrolledAt(period, session.startTime))
+      ) {
+        continue;
+      }
       attendance[formatDate(session.startTime)] = attended
         ? "Present"
         : "Absent";
