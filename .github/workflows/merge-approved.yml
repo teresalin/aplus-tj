@@ -1,27 +1,67 @@
-# Merges a pull request once CodeRabbit approves it, Sourcery has reviewed it
-# and CI passes.
+# Merges a pull request once CI passes and every reviewer that could review it
+# has. One is enough when the other is out of credit or doesn't answer.
 # See "Agent review" in the README.
 name: Merge approved
 
 on:
   pull_request_review:
     types: [submitted]
+  # Without CodeRabbit there is no approval to start this.
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
 
 permissions:
   contents: read
 
 jobs:
-  # Runs again here so that what gets merged was tested against today's main.
-  checks:
+  # Finds out whether Sourcery has to stand in for CodeRabbit.
+  fallback:
     if: >-
-      github.event.review.state == 'approved' &&
-      github.event.review.user.login == 'coderabbitai[bot]' &&
+      github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    permissions:
+      checks: read
+    outputs:
+      needed: ${{ steps.wait.outputs.needed }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - id: wait
+        run: |
+          for try in {1..40}; do
+            state=$(gh api "repos/$GH_REPO/commits/$SHA/check-runs?check_name=CodeRabbit" --jq '.check_runs[] | select(.app.slug == "coderabbitai") | .conclusion // "running"')
+            [ -z "$state" ] || [ "$state" = running ] || break
+            sleep 30
+          done
+          echo "CodeRabbit: ${state:-missing}"
+          # After a review, its approval starts the merge instead.
+          case "$state" in
+            success | running | failure | action_required) ;;
+            *) echo "needed=true" >>"$GITHUB_OUTPUT" ;;
+          esac
+
+  # Runs again here so that what gets merged was tested against today's main.
+  checks:
+    needs: fallback
+    if: >-
+      !cancelled() && (
+        needs.fallback.outputs.needed == 'true' || (
+          github.event.review.state == 'approved' &&
+          github.event.review.user.login == 'coderabbitai[bot]' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          !github.event.pull_request.draft
+        )
+      )
     uses: ./.github/workflows/ci.yml
 
   merge:
     needs: checks
+    # Without this, a skipped fallback job would skip the merge too.
+    if: ${{ !cancelled() && needs.checks.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -32,8 +72,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       PR: ${{ github.event.pull_request.number }}
+      # CodeRabbit's approval, or empty when Sourcery stands in for it.
       REVIEW: ${{ github.event.review.id }}
-      SHA: ${{ github.event.review.commit_id }}
+      SHA: ${{ github.event.review.commit_id || github.event.pull_request.head.sha }}
       BASE: ${{ github.event.pull_request.base.ref }}
     steps:
       - name: Merge, unless a person should decide
@@ -41,13 +82,18 @@ jobs:
           pr="repos/$GH_REPO/pulls/$PR"
           stop() { echo "::error::Not merging: $1 Check it and merge it yourself."; exit 1; }
 
-          # CodeRabbit's approval starts this, and Sourcery may still be reviewing.
+          # Sourcery may still be reviewing.
           for try in {1..40}; do
-            sourcery=$(gh api "repos/$GH_REPO/commits/$SHA/check-runs?check_name=Sourcery%20review" --jq '.check_runs[] | select(.app.slug == "sourcery-ai" and .status == "completed") | .conclusion')
-            [ -z "$sourcery" ] || break
+            sourcery=$(gh api "repos/$GH_REPO/commits/$SHA/check-runs?check_name=Sourcery%20review" --jq '.check_runs[] | select(.app.slug == "sourcery-ai") | .conclusion // "running"')
+            [ -z "$sourcery" ] || [ "$sourcery" = running ] || break
             sleep 30
           done
-          [ "$sourcery" = success ] || stop "Sourcery's review is '${sourcery:-missing}', not a success."
+          case "$sourcery" in
+            success) ;;
+            failure | action_required | running) stop "Sourcery's review is '$sourcery'." ;;
+            # Out of credit, skipped or missing: CodeRabbit's approval is enough.
+            *) [ -n "$REVIEW" ] || stop "no reviewer has reviewed this commit." ;;
+          esac
 
           # Its check passes even when it asks for a person. It may not repeat that
           # after a push, so its latest assessment counts, whichever commit it is on.
@@ -97,15 +143,15 @@ jobs:
 
           # Things that can change while CI runs. GITHUB_SHA is the merge commit
           # CI tested; its parents are the base and the PR commit.
-          [ "$(gh api "$pr/reviews/$REVIEW" --jq '.state')" = APPROVED ] ||
+          [ -z "$REVIEW" ] || [ "$(gh api "$pr/reviews/$REVIEW" --jq '.state')" = APPROVED ] ||
             stop "CodeRabbit's approval was withdrawn."
           [ "$(gh api "$pr" --jq '.base.ref')" = "$BASE" ] ||
-            stop "its target branch changed after the approval."
+            stop "its target branch changed after the review."
           tested=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq '[.parents[].sha] | join(" ")')
           live=$(gh api "repos/$GH_REPO/git/ref/heads/$BASE" --jq '.object.sha')
           [ "$tested" = "$live $SHA" ] || stop "$BASE or this PR changed after CI tested it."
 
-          # Refuses if anything was pushed after the approval.
+          # Refuses if anything was pushed after the review.
           gh pr merge "$PR" --merge --match-head-commit "$SHA"
       # A merge made with GITHUB_TOKEN doesn't start CI on the base branch.
       - run: gh workflow run ci.yml --ref "$BASE"

@@ -40,8 +40,20 @@ const run = (overrides) =>
 it("is clean only when reviewed, passing and mergeable", () => {
   expect(run()).toContain("CLEAN");
   for (const problem of [
-    { checks: [reviewed[0], check("Sourcery review", "skipped")] },
-    { checks: [check("CodeRabbit", "neutral"), reviewed[1]] },
+    {
+      checks: [
+        check("CodeRabbit", "neutral"),
+        check("Sourcery review", "skipped"),
+        check("checks", "success"),
+      ],
+    },
+    {
+      checks: [
+        reviewed[0],
+        check("Sourcery review", "failure"),
+        check("checks", "success"),
+      ],
+    },
     { checks: [...reviewed, check("checks", "failure")] },
     { pr: { mergeable: false, base: { ref: "main" } } },
     { pr: { mergeable: null, merged: false, base: { ref: "main" } } },
@@ -51,6 +63,19 @@ it("is clean only when reviewed, passing and mergeable", () => {
     { comments: [comment()] },
   ]) {
     expect(run(problem)).not.toContain("CLEAN");
+  }
+});
+
+it("accepts one review when the other reviewer is out of credit", () => {
+  const ci = check("checks", "success");
+  for (const checks of [
+    [reviewed[0], check("Sourcery review", "skipped"), ci],
+    [check("CodeRabbit", "skipped"), reviewed[1], ci],
+    [reviewed[1], ci],
+  ]) {
+    const output = run({ checks });
+    expect(output).toContain("COVERED BY THE OTHER REVIEWER");
+    expect(output).toContain("CLEAN");
   }
 });
 

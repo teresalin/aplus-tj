@@ -61,7 +61,7 @@ const sourcery = (conclusion) => ({
   ],
 });
 
-function merge(answers) {
+function merge(answers, review = "9") {
   const dir = mkdtempSync(join(tmpdir(), "merge-approved-"));
   const all = {
     sourcery: sourcery("success"),
@@ -81,16 +81,19 @@ function merge(answers) {
   }
   writeFileSync(join(dir, "gh"), GH, { mode: 0o755 });
   writeFileSync(join(dir, "step.sh"), step);
+  writeFileSync(join(dir, "no-sleep.sh"), "sleep() { :; }\n");
   try {
     return execFileSync("bash", ["-e", join(dir, "step.sh")], {
       encoding: "utf8",
       stdio: "pipe",
       env: {
         ...process.env,
+        // Keeps the wait for a running review from taking 20 minutes.
+        BASH_ENV: join(dir, "no-sleep.sh"),
         PATH: dir + delimiter + process.env.PATH,
         GH_REPO: "owner/repo",
         PR: "1",
-        REVIEW: "9",
+        REVIEW: review,
         SHA: "head",
         BASE: "main",
         GITHUB_SHA: "tested",
@@ -119,8 +122,21 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
       "a Sourcery review has no text",
       { reviews: [bot("sourcery-ai", null), approved] },
     ],
+    ["Sourcery is out of credit", { sourcery: sourcery("skipped") }],
+    ["Sourcery never started", { sourcery: { check_runs: [] } }],
   ])("merges when %s", (_, answers) => {
     expect(merge(answers)).toContain("MERGED");
+  });
+
+  it("needs one real review, whichever reviewer it is from", () => {
+    const reviews = [bot("sourcery-ai", "Looks good.")];
+    expect(merge({ reviews }, "")).toContain("MERGED");
+    const neither = merge({ reviews, sourcery: sourcery("skipped") }, "");
+    expect(neither).toContain("no reviewer has reviewed");
+    expect(neither).not.toContain("MERGED");
+    // CodeRabbit objected before it ran out.
+    const objection = bot("coderabbitai", "", "head", "CHANGES_REQUESTED");
+    expect(merge({ reviews: [objection] }, "")).toContain("asked for changes");
   });
 
   it.each([
@@ -130,6 +146,7 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
       { reviews: [asks, bot("sourcery-ai", "1 issue"), approved] },
     ],
     ["'failure'", { sourcery: sourcery("failure") }],
+    ["'running'", { sourcery: sourcery(null) }],
     ["open review threads", { threads: threads(true, false) }],
     ["review rules", { files: [{ filename: "AGENTS.md" }] }],
     ["withdrawn", { approval: { state: "DISMISSED" } }],

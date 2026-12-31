@@ -48,13 +48,21 @@ export function report({
   const lines = [];
   let open = false;
 
+  const reviewed = (name) =>
+    checks.some((c) => c.name === name && c.conclusion === "success");
+  // Each reviewer covers the other's focus too, so one review is enough.
+  const covered = REVIEWER_CHECKS.some(reviewed);
+  if (!covered) open = true;
   for (const name of REVIEWER_CHECKS) {
-    const review = checks.find((c) => c.name === name);
     // Skipped, paused and rate-limited reviews complete without a success.
-    const reviewed = review.conclusion === "success";
-    if (!reviewed) open = true;
+    const review = checks.find((c) => c.name === name);
+    const label = reviewed(name)
+      ? ""
+      : covered
+        ? "COVERED BY THE OTHER REVIEWER, not reviewed by "
+        : "NOT REVIEWED by ";
     lines.push(
-      `${reviewed ? "" : "NOT REVIEWED by "}${name}: ${review.output?.title ?? review.conclusion}`,
+      `${label}${name}: ${review?.output?.title ?? review?.conclusion ?? "not started"}`,
     );
   }
 
@@ -222,11 +230,16 @@ async function main() {
     const missing = REVIEWER_CHECKS.filter(
       (name) => !checks.some((c) => c.name === name),
     );
-    if (!missing.length && checks.every((c) => c.status === "completed")) {
+    if (
+      missing.length < REVIEWER_CHECKS.length &&
+      checks.every((c) => c.status === "completed")
+    ) {
       pr = await api(`pulls/${number}`);
       // GitHub doesn't run CI on a conflict, and works out conflicts late.
-      if (pr.merged || pr.mergeable === false) break;
-      if (pr.mergeable && checks.some(isCi)) break;
+      if (pr.merged) break;
+      // A reviewer that hasn't started gets until the deadline.
+      if (!missing.length && pr.mergeable === false) break;
+      if (!missing.length && pr.mergeable && checks.some(isCi)) break;
     }
     if (Date.now() - started + POLL_MS > GIVE_UP_MS) {
       if (pr) break;
