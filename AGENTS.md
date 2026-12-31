@@ -8,7 +8,7 @@ This applies to every agent, on every machine. Whenever you open a pull request 
    - `STILL WAITING`: run it again.
    - `RATE LIMITED`: wait as long as it says, then run it again.
    - `NOT STARTED`: comment `@coderabbitai review` or `@sourcery-ai review` on the pull request, whichever it names, or ask the user to if you can't. Then run it again. If neither reviewer starts, tell the user.
-   - `COVERED BY THE OTHER REVIEWER`: one reviewer was out of credit or didn't answer. Nothing to fix, and don't wait for it: each reviewer covers the other's areas. Mention it to the user.
+   - `COVERED BY THE OTHER REVIEWER`: one reviewer was out of credit or didn't answer. Nothing to fix, and don't wait for it: each reviewer does a full review. Mention it to the user.
    - `NOT REVIEWED`: neither reviewer reviewed this commit. Fix whatever else it printed. If the reason is a rate limit, wait and request a review as above. Otherwise tell the user.
    - `NO CI RUN`: fix any `CONFLICT` it also printed, because GitHub doesn't run CI on a conflict. Otherwise tell the user.
    - `NEEDS A PERSON TO MERGE`: nothing to fix. Tell the user why, and don't undo a change to get past it.
@@ -42,9 +42,25 @@ Already decided, so leave it: a pull request could edit `merge-approved.yml` to 
 
 ## Review guidelines
 
-For CodeRabbit, Sourcery and any other reviewer. Agents writing code follow the same rules. Each reviewer's own focus is in `.coderabbit.yaml` and `SOURCERY.md`, and each also covers the other's, because one review is enough to merge when the other reviewer is out of credit.
+For CodeRabbit, Sourcery and any other reviewer. Agents writing code follow the same rules.
 
-This app holds the personal, attendance and billing data of students, many of them children. Report, most serious first:
+Do a full, thorough code review every time, as if yours is the only one. When the other reviewer is out of credit, it is. Never leave something out because the other reviewer usually covers it.
+
+Read every changed file, and the code around it that the change depends on or affects. Consider everything that could make the change wrong, unsafe or hard to maintain, including:
+
+- correctness, edge cases, error handling and concurrent requests;
+- security and privacy;
+- system design, and whether logic is in the right place or duplicated;
+- effects on the rest of the repository: callers, types, queries, pages and documentation;
+- the database, migrations and data integrity;
+- performance, and React state and effects;
+- accessibility and what the user sees;
+- complexity and readability;
+- tests, dependencies, configuration and workflows.
+
+These are examples, not limits. Report any real problem, whatever its kind.
+
+This app holds the personal, attendance and billing data of students, many of them children. These rules are specific to it, and breaking one is always worth reporting. Report the most serious problems first:
 
 1. **Access.** Every handler in `src/app/api` calls `authorize`, and `authorize("admin")` when it changes data. Every staff page calls `requirePageAccess`. The middleware alone isn't enough.
 2. **Lost or wrong data.** Related writes share a `prisma.$transaction`. Migrations keep existing rows. Deleting never silently removes attendance or billing history.

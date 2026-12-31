@@ -50,7 +50,7 @@ export function report({
 
   const reviewed = (name) =>
     checks.some((c) => c.name === name && c.conclusion === "success");
-  // Each reviewer covers the other's focus too, so one review is enough.
+  // Each reviewer does a full review, so one is enough.
   const covered = REVIEWER_CHECKS.some(reviewed);
   if (!covered) open = true;
   for (const name of REVIEWER_CHECKS) {

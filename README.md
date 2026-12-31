@@ -150,7 +150,7 @@ Claude and Codex write pull requests; [CodeRabbit](https://docs.coderabbit.ai) a
 
 1. Open a pull request. If a reviewer doesn't start by itself, comment `@coderabbitai review` or `@sourcery-ai review`.
 2. The agent that pushed waits for the reviews, fixes what they find and pushes again until they are clean. [`AGENTS.md`](AGENTS.md) tells it how, so this works on any machine. It also holds the review guidelines, and has the agent show you Sourcery's assessment when Sourcery asks for a person.
-3. When CodeRabbit approves, [`merge-approved.yml`](.github/workflows/merge-approved.yml) runs CI again, waits for Sourcery and merges. If one reviewer is out of credit or doesn't answer, the other's review is enough, because each covers the other's areas too. To prevent that, leave the pull request as a draft.
+3. When CodeRabbit approves, [`merge-approved.yml`](.github/workflows/merge-approved.yml) runs CI again, waits for Sourcery and merges. If one reviewer is out of credit or doesn't answer, the other's review is enough, because each does a full code review. To prevent that, leave the pull request as a draft.
 
 A person has to merge when neither reviewer reviewed the latest commit, when a reviewer's check failed, when Sourcery says it needs a human reviewer, when a review thread is still open, when the pull request changes `.github/` or the reviewers' instructions, when a reviewer wrote some of its commits, when CodeRabbit first asked for changes on the same commit it approved, or when someone without access to the repository commented on it. The same goes if `main`, the target branch or the review changes while CI runs. Pull requests from forks are never merged automatically.
 

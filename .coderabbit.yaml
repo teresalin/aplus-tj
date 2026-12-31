@@ -5,13 +5,12 @@ reviews:
   auto_review:
     # Never pause: agents push up to five rounds of fixes, each needing a review.
     auto_pause_after_reviewed_commits: 0
-  # The rules both reviewers share are in AGENTS.md; Sourcery's are in SOURCERY.md.
+  # What both reviewers must cover is in AGENTS.md.
   path_instructions:
     - path: "**"
       instructions: |
-        Sourcery also reviews this pull request, but it may be out of credit, and then yours is the only review. So always cover its areas too: security, wrong logic, complexity and tests in the changed code, as listed in SOURCERY.md.
-        Beyond that, look hardest at what needs the rest of the repository: callers, types, queries and pages that the change breaks or leaves behind, and behavior that no longer matches the README or the code's own comments. Also check the system design: responsibilities in the wrong module, two sources of truth, and duplicated business rules.
-        Still report any serious bug you see, whatever its kind.
+        Do the full, thorough code review described under "Review guidelines" in AGENTS.md, as if yours is the only review. Sourcery may be out of credit, and then it is.
+        The instructions for specific paths add to that review. They don't limit it.
     - path: "src/app/api/**"
       instructions: |
         Follow each request from the middleware to the database. Check the role, the validation, the status codes, and that the client code calling the route still matches it.
