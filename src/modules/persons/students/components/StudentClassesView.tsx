@@ -21,6 +21,14 @@ type DialogState =
   | { type: "enroll" }
   | { type: "unenroll" | "edit" | "delete"; enrollment: StudentEnrollment };
 
+/**
+ * The dialog left open once `finished` is done. A request can finish after its
+ * dialog was cancelled and another one opened, which then stays open.
+ */
+export function closeIfCurrent<T>(current: T | null, finished: T | null) {
+  return current === finished ? null : current;
+}
+
 interface Props {
   studentId: string;
   enrollments: StudentEnrollment[];
@@ -42,10 +50,8 @@ export default function StudentClassesView({
     setDialog(next);
     setOpenDialog(next);
   };
-  // A request can finish after its dialog was cancelled and another one opened,
-  // so this closes only the dialog it was created for.
   const closeDialog = () =>
-    setOpenDialog((current) => (current === dialog ? null : current));
+    setOpenDialog((current) => closeIfCurrent(current, dialog));
 
   // Unenrolling and deleting remove the button that a closing dialog would
   // return the keyboard focus to, so it goes to the enroll button instead.

@@ -9,7 +9,7 @@ import {
   lastDayHelp,
   toEnrollmentDatesValues,
 } from "./EnrollmentDatesDialog";
-import StudentClassesView from "./StudentClassesView";
+import StudentClassesView, { closeIfCurrent } from "./StudentClassesView";
 
 const enrollment = (startDate: string, endDate: string | null = null) => ({
   id: "enrollment",
@@ -70,5 +70,16 @@ describe("enrollment dates form", () => {
     expect(help(dayjs("2026-01-31"))).toContain("can't be before");
     expect(help(dayjs("2026-02-01"))).toContain("Leave blank");
     expect(help(null)).toContain("Leave blank");
+  });
+});
+
+describe("closeIfCurrent", () => {
+  it("closes the finished dialog, but not one opened after it", () => {
+    const cancelled = { type: "delete" };
+    // Reopening the same kind of dialog makes a new one.
+    const reopened = { type: "delete" };
+    expect(closeIfCurrent(cancelled, cancelled)).toBeNull();
+    expect(closeIfCurrent(reopened, cancelled)).toBe(reopened);
+    expect(closeIfCurrent(null, cancelled)).toBeNull();
   });
 });
