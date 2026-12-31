@@ -33,6 +33,26 @@ const clean = (body) =>
     .replace(/\n\s*\n+/g, "\n\n")
     .trim();
 
+// One reviewer is enough to report. The other may be out of credit.
+export const canReport = (checks) =>
+  REVIEWER_CHECKS.some((name) => checks.some((c) => c.name === name)) &&
+  checks.every((c) => c.status === "completed");
+
+// merge-approved.yml can run several times on a commit. Only the newest result
+// counts. A skipped merge says nothing, but a skipped fallback wasn't needed.
+export const withoutOldAttempts = (checks) => {
+  const newest = (name) =>
+    checks
+      .filter(
+        (c) =>
+          c.name === name && (name !== "merge" || c.conclusion !== "skipped"),
+      )
+      .sort((a, b) => b.id - a.id)[0];
+  return checks.filter(
+    (c) => !["merge", "fallback"].includes(c.name) || c === newest(c.name),
+  );
+};
+
 // `messages` are the PR's commit messages, which name the findings they fixed.
 // `stops` are the reasons merge-approved.yml gave for leaving the merge.
 export function report({
@@ -48,13 +68,30 @@ export function report({
   const lines = [];
   let open = false;
 
+  // The same rule as merge-approved.yml: one reviewer has to have reviewed all
+  // of it. CodeRabbit's check also passes when it is out of credit, and
+  // Sourcery's after a push only covers its old findings and security.
+  const reviewed = (name) =>
+    checks.some((c) => c.name === name && c.conclusion === "success") &&
+    (name === "CodeRabbit"
+      ? checks.some((c) => c.name === name && c.output?.title === "Finished")
+      : reviews.some(
+          (r) =>
+            r.user?.login === "sourcery-ai[bot]" &&
+            r.commit_id === sha &&
+            r.body?.includes("Sourcery assessment"),
+        ));
+  const covered = REVIEWER_CHECKS.some(reviewed);
+  if (!covered) open = true;
   for (const name of REVIEWER_CHECKS) {
     const review = checks.find((c) => c.name === name);
-    // Skipped, paused and rate-limited reviews complete without a success.
-    const reviewed = review.conclusion === "success";
-    if (!reviewed) open = true;
+    const label = reviewed(name)
+      ? ""
+      : covered
+        ? "COVERED BY THE OTHER REVIEWER, not fully reviewed by "
+        : "NOT FULLY REVIEWED by ";
     lines.push(
-      `${reviewed ? "" : "NOT REVIEWED by "}${name}: ${review.output?.title ?? review.conclusion}`,
+      `${label}${name}: ${review?.output?.title ?? review?.conclusion ?? "not started"}`,
     );
   }
 
@@ -68,11 +105,12 @@ export function report({
   }
   for (const c of checks) {
     if (c.name === "merge" && stops.length) continue;
-    if (
-      ["failure", "timed_out", "cancelled", "action_required"].includes(
-        c.conclusion,
-      )
-    ) {
+    const failures = ["failure", "action_required"];
+    // A reviewer that didn't finish is listed above as not having reviewed.
+    if (!REVIEWER_CHECKS.includes(c.name)) {
+      failures.push("timed_out", "cancelled");
+    }
+    if (failures.includes(c.conclusion)) {
       open = true;
       lines.push(`FAILED CHECK ${c.name}: ${c.html_url}`);
     }
@@ -91,8 +129,21 @@ export function report({
   const outside = [...comments, ...reviews, ...conversation].some(
     (item) => !trusted(item),
   );
+  // Nor when CodeRabbit reviewed it but had doubts, or its approval is gone.
+  const unapproved =
+    reviewed("CodeRabbit") &&
+    !reviews.some(
+      (r) =>
+        r.user?.login === "coderabbitai[bot]" &&
+        r.commit_id === sha &&
+        r.state === "APPROVED",
+    );
   for (const reason of [
-    ...stops,
+    // NOT FULLY REVIEWED already says this, and a person isn't needed for it.
+    ...stops.filter((s) => !s.startsWith("no reviewer has reviewed")),
+    ...(unapproved
+      ? ["CodeRabbit finished without approving this commit."]
+      : []),
     ...(outside ? ["someone without access to the repo commented."] : []),
   ]) {
     lines.push(`NEEDS A PERSON TO MERGE: ${reason}`);
@@ -222,11 +273,13 @@ async function main() {
     const missing = REVIEWER_CHECKS.filter(
       (name) => !checks.some((c) => c.name === name),
     );
-    if (!missing.length && checks.every((c) => c.status === "completed")) {
+    if (canReport(checks)) {
       pr = await api(`pulls/${number}`);
       // GitHub doesn't run CI on a conflict, and works out conflicts late.
-      if (pr.merged || pr.mergeable === false) break;
-      if (pr.mergeable && checks.some(isCi)) break;
+      if (pr.merged) break;
+      // A reviewer that hasn't started gets until the deadline.
+      if (!missing.length && pr.mergeable === false) break;
+      if (!missing.length && pr.mergeable && checks.some(isCi)) break;
     }
     if (Date.now() - started + POLL_MS > GIVE_UP_MS) {
       if (pr) break;
@@ -252,6 +305,7 @@ async function main() {
     ].map(all),
   );
   const stops = [];
+  checks = withoutOldAttempts(checks);
   for (const c of checks) {
     if (c.name !== "merge" || c.conclusion !== "failure") continue;
     for (const { message } of await api(`check-runs/${c.id}/annotations`)) {
