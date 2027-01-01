@@ -62,7 +62,7 @@ These are examples, not limits. Report any real problem, whatever its kind.
 
 This app holds the personal, attendance and billing data of students, many of them children. These rules are specific to it, and breaking one is always worth reporting. Report the most serious problems first:
 
-1. **Access.** Every handler in `src/app/api` calls `authorize`, and `authorize("admin")` when it changes data. Every staff page calls `requirePageAccess`. The middleware alone isn't enough.
+1. **Access.** Every handler in `src/app/api` calls `authorize`, and `authorize("admin")` when it changes data. The one exception is recording attendance: a session's own teacher may too, which `canRecordAttendance` checks. Every staff page calls `requirePageAccess`. The middleware alone isn't enough.
 2. **Lost or wrong data.** Related writes share a `prisma.$transaction`. Migrations keep existing rows. Deleting never silently removes attendance or billing history.
 3. **Input.** Route handlers read ids with `parseId` and bodies with `parseBody` and a zod schema, and pass errors to `handleApiError`.
 4. **Money and dates.** Money stays a Prisma `Decimal`, never a float. Date-only values are UTC midnight and go through `src/lib/dates.ts`.

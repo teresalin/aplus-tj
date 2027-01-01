@@ -8,6 +8,7 @@ import SchoolIcon from "@mui/icons-material/SchoolOutlined";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import EmptyState from "@/components/EmptyState";
 import RenderMenu from "@/components/grid/RenderMenu";
+import { closeIfCurrent } from "@/components/FormDialog";
 import Section, { DetailList } from "@/components/Section";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import { formatDate } from "@/lib/dates";
@@ -20,14 +21,6 @@ import EnrollmentDatesDialog from "./EnrollmentDatesDialog";
 type DialogState =
   | { type: "enroll" }
   | { type: "unenroll" | "edit" | "delete"; enrollment: StudentEnrollment };
-
-/**
- * The dialog left open once `finished` is done. A request can finish after its
- * dialog was cancelled and another one opened, which then stays open.
- */
-export function closeIfCurrent<T>(current: T | null, finished: T | null) {
-  return current === finished ? null : current;
-}
 
 interface Props {
   studentId: string;

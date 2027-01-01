@@ -15,12 +15,13 @@ interface WeekSession {
 
 /**
  * One grid row per enrolled student, marking each of the week's sessions
- * (keyed by UTC date) as Present or Absent. Sessions the student missed while
+ * (keyed by UTC date) as Present or Absent, or as Not taken until it starts. Sessions the student missed while
  * not enrolled are left out. A student enrolled more than once appears once.
  */
 export function buildAttendanceRows(
   enrollments: Enrollment[],
   sessions: WeekSession[],
+  now: Date = new Date(),
 ): AttendanceRow[] {
   const rows = new Map<string, AttendanceRow>();
 
@@ -42,7 +43,9 @@ export function buildAttendanceRows(
       }
       attendance[formatDate(session.startTime)] = attended
         ? "Present"
-        : "Absent";
+        : session.startTime > now
+          ? "Not taken"
+          : "Absent";
     }
 
     rows.set(student.id, {

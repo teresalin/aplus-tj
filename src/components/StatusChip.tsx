@@ -10,6 +10,7 @@ const toneByStatus = {
   Inactive: "error",
   Present: "success",
   Absent: "error",
+  "Not taken": "info",
   Scheduled: "info",
   Cancelled: "warning",
 } as const satisfies Record<string, Tone>;

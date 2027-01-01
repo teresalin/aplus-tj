@@ -8,7 +8,8 @@ import {
   type SessionRange,
 } from "./constants";
 import { sessionTimeChange } from "./time-change";
-import { splitRosterByAttendance } from "./roster";
+import { lockSession } from "./lock";
+import { isEnrolledAt, splitRosterByAttendance } from "./roster";
 import { sessionInclude, timeChangeSelect, type SessionDetail } from "./types";
 import type { CreateSessionDTO, UpdateSessionDTO } from "./schema";
 
@@ -57,10 +58,13 @@ export class SessionService {
                 endDate: true,
                 student: studentSelect,
               },
+              orderBy: { student: { person: { name: "asc" } } },
             },
           },
         },
-        teacher: { select: { id: true, person: { select: { name: true } } } },
+        teacher: {
+          select: { id: true, person: { select: { name: true, email: true } } },
+        },
         attendances: { select: { student: studentSelect } },
         timeChanges: {
           select: timeChangeSelect,
@@ -70,7 +74,7 @@ export class SessionService {
     });
     if (!session) return null;
 
-    const { present, absent } = splitRosterByAttendance(
+    const { present, absent, enrolled } = splitRosterByAttendance(
       session.startTime,
       session.class.classStudents,
       session.attendances.map((attendance) => attendance.student),
@@ -83,9 +87,11 @@ export class SessionService {
       status: session.status,
       cancellationReason: session.cancellationReason,
       class: { id: session.class.id, name: session.class.name },
-      teacher: { id: session.teacher.id, name: session.teacher.person.name },
+      teacher: { id: session.teacher.id, ...session.teacher.person },
+      started: session.startTime <= new Date(),
       present,
       absent: session.status === "Cancelled" ? [] : absent,
+      enrolled,
       timeChanges: session.timeChanges,
     };
   }
@@ -120,15 +126,48 @@ export class SessionService {
   /**
    * Replaces the session's teacher, times, and status. A change of time is
    * recorded in the session's history, by `changedBy`, in the same transaction.
+   * Recorded attendance must stay valid: the session can't move to the future
+   * or to a day when a student who attended wasn't enrolled.
    */
   async update(id: string, data: UpdateSessionDTO, changedBy: string | null) {
     try {
       return await prisma.$transaction(async (tx) => {
+        await lockSession(tx, id);
         const current = await tx.session.findUnique({
           where: { id },
-          select: { startTime: true, endTime: true },
+          select: {
+            startTime: true,
+            endTime: true,
+            attendances: { select: { studentId: true } },
+            class: {
+              select: {
+                classStudents: {
+                  select: { studentId: true, startDate: true, endDate: true },
+                },
+              },
+            },
+          },
         });
         if (!current) throw new NotFoundError("Session not found");
+
+        // Attendance that was already invalid doesn't block the change.
+        const isValidAt = (studentId: string, start: Date) =>
+          start <= new Date() &&
+          current.class.classStudents.some(
+            (e) => e.studentId === studentId && isEnrolledAt(e, start),
+          );
+        if (
+          current.attendances.some(
+            ({ studentId }) =>
+              isValidAt(studentId, current.startTime) &&
+              !isValidAt(studentId, data.startTime),
+          )
+        ) {
+          throw new HttpError(
+            409,
+            "This session has recorded attendance, so it can't move to the future or to a day when a student who attended wasn't enrolled. Correct the attendance first.",
+          );
+        }
 
         const timeChange = sessionTimeChange(current, data);
         return await tx.session.update({
@@ -161,20 +200,17 @@ export class SessionService {
    * changes. A session with attendance is kept: cancel it instead.
    */
   async delete(id: string): Promise<void> {
-    const attendanceCount = await prisma.attendance.count({
-      where: { sessionId: id },
+    await prisma.$transaction(async (tx) => {
+      await lockSession(tx, id);
+      if ((await tx.attendance.count({ where: { sessionId: id } })) > 0) {
+        throw new HttpError(
+          409,
+          "This session has attendance records, so it can't be deleted. Cancel it instead.",
+        );
+      }
+      await tx.sessionTimeChange.deleteMany({ where: { sessionId: id } });
+      await tx.session.delete({ where: { id } });
     });
-    if (attendanceCount > 0) {
-      throw new HttpError(
-        409,
-        "This session has attendance records, so it can't be deleted. Cancel it instead.",
-      );
-    }
-
-    await prisma.$transaction([
-      prisma.sessionTimeChange.deleteMany({ where: { sessionId: id } }),
-      prisma.session.delete({ where: { id } }),
-    ]);
   }
 }
 

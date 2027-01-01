@@ -42,4 +42,19 @@ describe("splitRosterByAttendance", () => {
     );
     expect(absent.map((s) => s.id)).toEqual(["last-day"]);
   });
+
+  it("lists everyone enrolled on the date once, present or not", () => {
+    const { absent, enrolled: roster } = splitRosterByAttendance(
+      sessionStart,
+      [
+        enrolled("alice", "2025-01-01"),
+        enrolled("bob", "2025-01-01"),
+        enrolled("bob", "2026-01-01"),
+        enrolled("joins-later", "2026-10-01"),
+      ],
+      [student("alice"), student("no-longer-enrolled")],
+    );
+    expect(roster.map((s) => s.id)).toEqual(["alice", "bob"]);
+    expect(absent.map((s) => s.id)).toEqual(["bob"]);
+  });
 });

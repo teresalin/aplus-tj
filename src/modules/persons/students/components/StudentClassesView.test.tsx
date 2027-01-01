@@ -9,7 +9,8 @@ import {
   lastDayHelp,
   toEnrollmentDatesValues,
 } from "./EnrollmentDatesDialog";
-import StudentClassesView, { closeIfCurrent } from "./StudentClassesView";
+import { closeIfCurrent } from "@/components/FormDialog";
+import StudentClassesView from "./StudentClassesView";
 
 const enrollment = (startDate: string, endDate: string | null = null) => ({
   id: "enrollment",
