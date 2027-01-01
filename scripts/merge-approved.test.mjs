@@ -15,7 +15,7 @@ const script = (start, end) =>
     .split(end)[0]
     .replace(/^ {10}/gm, "");
 const mergeStep = script(
-  "- name: Merge, unless a person should decide",
+  "- name: Merge, unless a person should decide\n        id: merge",
   "\n      # A merge made with GITHUB_TOKEN",
 );
 const fallbackStep = script("- id: wait", "\n  # Runs again here");
@@ -138,7 +138,7 @@ function merge(answers, review = "9", step = mergeStep) {
     });
     return log + readFileSync(join(dir, "output"), "utf8");
   } catch (error) {
-    return error.stdout + error.stderr;
+    return `FAILED\n${error.stdout}${error.stderr}`;
   } finally {
     rmSync(dir, { recursive: true });
   }
@@ -168,7 +168,10 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
     ],
     ["Sourcery never started", { sourcery: { check_runs: [] } }],
   ])("merges when %s", (_, answers) => {
-    expect(merge(answers)).toContain("MERGED");
+    const output = merge(answers);
+    expect(output).toContain("MERGED");
+    // CI on the base branch starts only after a merge.
+    expect(output).toContain("merged=true");
   });
 
   it.each([
@@ -243,6 +246,14 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
     const output = merge(answers);
     expect(output).toContain(`Not merging: `);
     expect(output).toContain(reason);
+    expect(output).not.toContain("MERGED");
+    expect(output).not.toContain("merged=true");
+    expect(output).not.toContain("FAILED");
+  });
+
+  it("fails when it can't find out whether to merge", () => {
+    const output = merge({ files: null });
+    expect(output).toContain("FAILED");
     expect(output).not.toContain("MERGED");
   });
 });

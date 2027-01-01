@@ -80,9 +80,11 @@ jobs:
       BASE: ${{ github.event.pull_request.base.ref }}
     steps:
       - name: Merge, unless a person should decide
+        id: merge
         run: |
           pr="repos/$GH_REPO/pulls/$PR"
-          stop() { echo "::error::Not merging: $1 Check it and merge it yourself."; exit 1; }
+          # Waiting for a person isn't a failure, so the check stays green.
+          stop() { echo "::notice::Not merging: $1 Check it and merge it yourself."; exit 0; }
 
           # A push and Sourcery's review can each start this.
           [ "$(gh api "$pr" --jq '.merged')" != true ] || { echo "Already merged."; exit 0; }
@@ -177,5 +179,7 @@ jobs:
 
           # Refuses if anything was pushed after the review.
           gh pr merge "$PR" --merge --match-head-commit "$SHA"
+          echo "merged=true" >>"$GITHUB_OUTPUT"
       # A merge made with GITHUB_TOKEN doesn't start CI on the base branch.
-      - run: gh workflow run ci.yml --ref "$BASE"
+      - if: steps.merge.outputs.merged == 'true'
+        run: gh workflow run ci.yml --ref "$BASE"

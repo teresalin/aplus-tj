@@ -307,7 +307,7 @@ async function main() {
   const stops = [];
   checks = withoutOldAttempts(checks);
   for (const c of checks) {
-    if (c.name !== "merge" || c.conclusion !== "failure") continue;
+    if (c.name !== "merge") continue;
     for (const { message } of await api(`check-runs/${c.id}/annotations`)) {
       const reason = message.match(/^Not merging: (.*)/)?.[1];
       if (reason) stops.push(reason);
