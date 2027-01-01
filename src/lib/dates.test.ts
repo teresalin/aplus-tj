@@ -58,6 +58,7 @@ describe("startOfUtcDay", () => {
 
 describe("the school's days", () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllEnvs();
     vi.resetModules();
   });
@@ -72,6 +73,8 @@ describe("the school's days", () => {
   });
 
   it("starts a day with two midnights at the first", async () => {
+    // Which midnight Day.js picks depends on the current season.
+    vi.useFakeTimers({ now: new Date("2027-01-01T12:00:00.000Z") });
     vi.stubEnv("SCHOOL_TIMEZONE", "America/Havana");
     vi.resetModules();
     const dates = await import("./dates");
