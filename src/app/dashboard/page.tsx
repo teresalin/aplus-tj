@@ -3,11 +3,11 @@ import dayjs from "dayjs";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import LinearProgress from "@mui/material/LinearProgress";
-import Link from "next/link";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
 import PageHeader from "@/components/layout/PageHeader";
+import ClientLink from "@/components/navigation/ClientLink";
 import Section from "@/components/Section";
 import { requirePageAccess } from "@/lib/authz";
 import { assignmentService } from "@/modules/assignments/assignment.service";
@@ -21,7 +21,7 @@ import { sessionService } from "@/modules/sessions/session.service";
 export const metadata: Metadata = { title: "Dashboard" };
 
 const seeAll = (href: string) => (
-  <Button component={Link} href={href} size="small">
+  <Button component={ClientLink} href={href} size="small">
     See all
   </Button>
 );
@@ -96,7 +96,7 @@ export default async function DashboardPage() {
             }}
           >
             {totals.map(({ label, value, href }) => (
-              <Link key={label} href={href}>
+              <ClientLink key={label} href={href}>
                 <Typography
                   component="span"
                   sx={{
@@ -111,7 +111,7 @@ export default async function DashboardPage() {
                 <Typography component="span" variant="body2">
                   {label}
                 </Typography>
-              </Link>
+              </ClientLink>
             ))}
           </Box>
           <Section

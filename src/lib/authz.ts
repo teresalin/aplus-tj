@@ -31,7 +31,7 @@ export async function authorize(
 
 /**
  * For pages: resolves the session or redirects (to sign-in when signed out,
- * to /no-access when the role is not allowed). Middleware performs the same
+ * to /no-access when the role is not allowed). The proxy performs the same
  * check up front; this keeps each page safe on its own.
  */
 export async function requirePageAccess(

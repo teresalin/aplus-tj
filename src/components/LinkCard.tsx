@@ -1,10 +1,11 @@
 import Box from "@mui/material/Box";
 import Card from "@mui/material/Card";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
-import Link from "next/link";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import type { ReactNode } from "react";
+
+import ClientLink from "@/components/navigation/ClientLink";
 
 /** A grid of cards that fits as many columns as the screen allows. */
 export function CardGrid({ children }: { children: ReactNode }) {
@@ -33,7 +34,7 @@ export default function LinkCard({
 }) {
   return (
     <Card
-      component={Link}
+      component={ClientLink}
       href={href}
       sx={{
         display: "block",
