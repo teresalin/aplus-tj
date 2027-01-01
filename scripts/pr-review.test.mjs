@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { canReport, report, withoutOldAttempts } from "./pr-review.mjs";
+import {
+  canReport,
+  report,
+  stopReasons,
+  withoutOldAttempts,
+} from "./pr-review.mjs";
 
 const bot = { login: "coderabbitai[bot]", type: "Bot" };
 const person = { login: "someone", type: "User" };
@@ -190,6 +195,19 @@ it("reports findings that are only in a review's text", () => {
   expect(withState("APPROVED")).toContain("CLEAN");
   expect(withState("APPROVED")).toContain("Outside the diff");
   expect(withState("DISMISSED")).toContain("CLEAN");
+});
+
+it("finds the reason for not merging on a green check", async () => {
+  const merge = { ...check("merge", "success"), id: 5 };
+  const annotations = {
+    5: [{ message: "Not merging: a reason." }, { message: "Other" }],
+  };
+  const checks = [...reviewed, check("checks", "success"), merge];
+  const stops = await stopReasons(checks, async (id) => annotations[id]);
+  expect(stops).toEqual(["a reason."]);
+  expect(run({ checks, stops })).toContain(
+    "NEEDS A PERSON TO MERGE: a reason.",
+  );
 });
 
 it("says when a person has to merge, without calling it a failure", () => {
