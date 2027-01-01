@@ -53,6 +53,18 @@ export const withoutOldAttempts = (checks) => {
   );
 };
 
+// The reasons merge-approved.yml gave for leaving the merge to a person. Its
+// check is green then, and the reasons are in its annotations.
+export async function stopReasons(checks, annotationsOf) {
+  const annotations = await Promise.all(
+    checks.filter((c) => c.name === "merge").map((c) => annotationsOf(c.id)),
+  );
+  return annotations
+    .flat()
+    .map(({ message }) => message.match(/^Not merging: (.*)/)?.[1])
+    .filter(Boolean);
+}
+
 // `messages` are the PR's commit messages, which name the findings they fixed.
 // `stops` are the reasons merge-approved.yml gave for leaving the merge.
 export function report({
@@ -304,15 +316,10 @@ async function main() {
       `issues/${number}/comments`,
     ].map(all),
   );
-  const stops = [];
   checks = withoutOldAttempts(checks);
-  for (const c of checks) {
-    if (c.name !== "merge" || c.conclusion !== "failure") continue;
-    for (const { message } of await api(`check-runs/${c.id}/annotations`)) {
-      const reason = message.match(/^Not merging: (.*)/)?.[1];
-      if (reason) stops.push(reason);
-    }
-  }
+  const stops = await stopReasons(checks, (id) =>
+    api(`check-runs/${id}/annotations`),
+  );
   const messages = commits.map((c) => c.commit.message).join("\n");
   console.log(
     report({
