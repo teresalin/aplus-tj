@@ -10,6 +10,7 @@ import { formatDate } from "@/lib/dates";
 import { gradeService } from "@/modules/grades/grade.service";
 import { PersonHeader } from "@/modules/persons/components/PersonDetails";
 import { EditStudentButton } from "@/modules/persons/students/components";
+import { studentStatus } from "@/modules/persons/students";
 import { studentService } from "@/modules/persons/students/student.service";
 
 export const metadata: Metadata = { title: "Student" };
@@ -33,6 +34,7 @@ export default async function StudentDetailsPage({
     <Stack spacing={2}>
       <PersonHeader
         person={student.person}
+        status={studentStatus(student)}
         subtitle={student.person.preferredName}
         action={<EditStudentButton student={student} grades={grades} />}
       />

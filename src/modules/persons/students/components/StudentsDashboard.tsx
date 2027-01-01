@@ -10,7 +10,7 @@ import PageHeader from "@/components/layout/PageHeader";
 import FormDialog from "@/components/FormDialog";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import type { Grade } from "@/modules/grades";
-import type { StudentSummary } from "@/modules/persons/students";
+import { studentStatus, type StudentSummary } from "@/modules/persons/students";
 import PersonsTabs from "../../PersonsTabs";
 import {
   getTogglablePersonColumns,
@@ -23,7 +23,7 @@ import StudentFormFields, {
   type StudentFormValues,
 } from "./StudentFormFields";
 
-const columns = personColumns<StudentSummary>();
+const columns = personColumns<StudentSummary>(studentStatus);
 
 export default function StudentsDashboard({
   students,
