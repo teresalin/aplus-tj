@@ -1,0 +1,45 @@
+# Brings main into every open pull request, so that each is tested and reviewed
+# with the code it will be merged into. See "Agent review" in the README.
+name: Update pull requests
+
+on:
+  push:
+    branches: [main]
+  # A merge by merge-approved.yml uses GITHUB_TOKEN, which starts no push event.
+  workflow_run:
+    workflows: [Merge approved]
+    types: [completed]
+
+permissions: {}
+
+concurrency: update-prs
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          branches=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&base=main" --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | .head.ref')
+          failed=0
+          while read -r branch; do
+            [ -n "$branch" ] || continue
+            if answer=$(gh api "repos/$GH_REPO/merges" -f base="$branch" -f head=main --jq '.sha' 2>&1); then
+              [ -n "$answer" ] || { echo "$branch is up to date."; continue; }
+              echo "$branch now has main."
+              # A push with GITHUB_TOKEN doesn't start CI by itself.
+              gh workflow run ci.yml --ref "$branch" || failed=1
+            elif [[ $answer == *"HTTP 409"* ]]; then
+              echo "::warning::$branch conflicts with main. Merge main into it by hand."
+            else
+              echo "::error::Couldn't update $branch: $answer"
+              failed=1
+            fi
+          done <<<"$branches"
+          exit "$failed"
