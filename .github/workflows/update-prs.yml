@@ -1,0 +1,52 @@
+# Brings main into every open pull request, so that each is tested and reviewed
+# with the code it will be merged into. See "Agent review" in the README.
+name: Update pull requests
+
+on:
+  push:
+    branches: [main]
+  # A merge by merge-approved.yml uses GITHUB_TOKEN, which starts no push event.
+  workflow_run:
+    workflows: [Merge approved]
+    types: [completed]
+
+permissions: {}
+
+concurrency: update-prs
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          branches=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&base=main" --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | "\(.head.sha) \(.head.ref)"')
+          failed=0
+          while read -r sha branch; do
+            [ -n "$branch" ] || continue
+            if answer=$(gh api "repos/$GH_REPO/merges" -f base="$branch" -f head=main --jq '.sha' 2>&1); then
+              if [ -n "$answer" ]; then
+                echo "$branch now has main."
+              else
+                # An earlier run may have updated it but failed to start CI.
+                # merge-approved.yml can leave a skipped run with the same name.
+                runs=$(gh api "repos/$GH_REPO/commits/$sha/check-runs?check_name=checks" --jq '[.check_runs[] | select(.conclusion != "skipped")] | length') ||
+                  { echo "::error::Couldn't read the checks of $branch."; failed=1; continue; }
+                [ "$runs" = 0 ] || { echo "$branch is up to date."; continue; }
+              fi
+              # A push with GITHUB_TOKEN doesn't start CI by itself.
+              gh workflow run ci.yml --ref "$branch" || failed=1
+            elif [[ $answer == *"Merge conflict"* ]]; then
+              echo "::warning::$branch conflicts with main. Merge main into it by hand."
+            else
+              echo "::error::Couldn't update $branch: $answer"
+              failed=1
+            fi
+          done <<<"$branches"
+          exit "$failed"

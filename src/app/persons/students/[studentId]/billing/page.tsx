@@ -7,6 +7,7 @@ import EmptyState from "@/components/EmptyState";
 import { requirePageAccess } from "@/lib/authz";
 import { isUuid } from "@/lib/ids";
 import { PersonHeader } from "@/modules/persons/components/PersonDetails";
+import { studentStatus } from "@/modules/persons/students";
 import { studentService } from "@/modules/persons/students/student.service";
 
 export const metadata: Metadata = { title: "Student billing" };
@@ -27,6 +28,7 @@ export default async function StudentBillingPage({
     <Stack spacing={2}>
       <PersonHeader
         person={student.person}
+        status={studentStatus(student)}
         subtitle={student.person.preferredName}
       />
       {/* TODO: show the student's billing records once billing is implemented. */}

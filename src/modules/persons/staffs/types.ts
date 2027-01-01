@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { startOfUtcDay } from "@/lib/dates";
 
 // ========================================
 // PRISMA INCLUDE CONFIGS
@@ -20,7 +21,6 @@ export const staffIncludes = {
         phone: true,
         email: true,
         dateOfBirth: true,
-        active: true,
         createdAt: true,
       },
     },
@@ -59,4 +59,19 @@ export type StaffWithClasses = Prisma.StaffGetPayload<{
 export interface StaffOption {
   id: string;
   name: string;
+  leaveDate: Date | null;
+}
+
+/** Staff work up to and including their leave date. */
+export const staffStatus = ({ leaveDate }: { leaveDate: Date | null }) =>
+  leaveDate && leaveDate < startOfUtcDay() ? "Left" : "Employed";
+
+/** The staff to offer as teachers: not those who left, unless already chosen. */
+export function selectableTeachers(
+  teachers: StaffOption[],
+  selectedId: string,
+): StaffOption[] {
+  return teachers.filter(
+    (t) => t.id === selectedId || staffStatus(t) === "Employed",
+  );
 }

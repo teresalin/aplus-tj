@@ -3,6 +3,8 @@ reviews:
   auto_approvals:
     enabled: true
   auto_review:
+    # Changes that wait for a person are drafts, and need a review too.
+    drafts: true
     # Never pause: agents push up to five rounds of fixes, each needing a review.
     auto_pause_after_reviewed_commits: 0
   # What both reviewers must cover is in AGENTS.md.

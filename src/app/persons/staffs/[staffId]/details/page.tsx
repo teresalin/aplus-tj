@@ -9,6 +9,7 @@ import { isUuid } from "@/lib/ids";
 import { formatDate } from "@/lib/dates";
 import { PersonHeader } from "@/modules/persons/components/PersonDetails";
 import { EditStaffButton } from "@/modules/persons/staffs/components";
+import { staffStatus } from "@/modules/persons/staffs";
 import { staffService } from "@/modules/persons/staffs/staff.service";
 import { roleService } from "@/modules/roles/role.service";
 
@@ -33,6 +34,7 @@ export default async function StaffDetailsPage({
     <Stack spacing={2}>
       <PersonHeader
         person={staff.person}
+        status={staffStatus(staff)}
         subtitle={staff.role.name}
         action={<EditStaffButton staff={staff} roles={roles} />}
       />

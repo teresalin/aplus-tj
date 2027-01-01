@@ -37,12 +37,12 @@ export default async function DashboardPage() {
     ),
     assignmentService.getAll("upcoming"),
     classService.getAll(),
-    studentService.countActive(),
+    studentService.countEnrolled(),
   ]);
 
   const totals = [
     {
-      label: "Active students",
+      label: "Enrolled students",
       value: studentCount,
       href: "/persons/students",
     },
