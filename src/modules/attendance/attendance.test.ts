@@ -26,7 +26,7 @@ describe("week helpers", () => {
   });
 
   it("falls back to the current week for malformed input", () => {
-    expect(parseWeekParam("not-a-date")).toEqual(startOfWeek(new Date()));
+    expect(parseWeekParam("not-a-date")).toEqual(startOfWeek());
   });
 
   it("moves to the new week at midnight on Sunday at the school", () => {

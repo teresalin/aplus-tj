@@ -20,6 +20,6 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, ".claude/**"],
     // A positive UTC offset (the school's timezone) is where date-only values
     // are most likely to shift to the previous day, so tests run there.
-    env: { TZ: "Asia/Taipei" },
+    env: { TZ: "Asia/Taipei", SCHOOL_TIMEZONE: "Asia/Taipei" },
   },
 });

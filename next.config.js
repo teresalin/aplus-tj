@@ -1,3 +1,8 @@
+// Stops the build or start with a clear error when the timezone is misspelled.
+new Intl.DateTimeFormat("en", {
+  timeZone: process.env.SCHOOL_TIMEZONE || undefined,
+});
+
 module.exports = {
   webpack: (config, _) => ({
     ...config,

@@ -71,6 +71,15 @@ describe("the school's days", () => {
     );
   });
 
+  it("starts a day with two midnights at the first", async () => {
+    vi.stubEnv("SCHOOL_TIMEZONE", "America/Havana");
+    vi.resetModules();
+    const dates = await import("./dates");
+    expect(dates.startOfSchoolDay(new Date("2026-11-01")).toISOString()).toBe(
+      "2026-11-01T04:00:00.000Z",
+    );
+  });
+
   it("uses SCHOOL_TIMEZONE when set, across daylight saving changes", async () => {
     vi.stubEnv("SCHOOL_TIMEZONE", "America/New_York");
     vi.resetModules();

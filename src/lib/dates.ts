@@ -60,5 +60,10 @@ export function schoolDay(moment: Date = new Date()): Date {
 
 /** The moment a date-only value's day starts at the school. */
 export function startOfSchoolDay(day: Date): Date {
-  return dayjs.tz(formatDate(day), SCHOOL_TIMEZONE).toDate();
+  const midnight = dayjs.tz(formatDate(day), SCHOOL_TIMEZONE);
+  // Where clocks go back at midnight, that day has two, and it starts at the first.
+  const hourBefore = midnight.subtract(1, "hour").toDate();
+  return schoolDay(hourBefore) >= startOfUtcDay(day)
+    ? hourBefore
+    : midnight.toDate();
 }
