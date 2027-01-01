@@ -1,7 +1,8 @@
 import Button from "@mui/material/Button";
-import Link from "next/link";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+
+import ClientLink from "@/components/navigation/ClientLink";
 
 export default function NotFound() {
   return (
@@ -10,7 +11,7 @@ export default function NotFound() {
       <Typography color="text.secondary">
         The page or record you are looking for does not exist.
       </Typography>
-      <Button component={Link} href="/dashboard" variant="contained">
+      <Button component={ClientLink} href="/dashboard" variant="contained">
         Go to dashboard
       </Button>
     </Stack>

@@ -6,7 +6,7 @@ import { STAFF_ROLES } from "@/lib/auth/roles";
  * Coarse gate for the whole app: every matched route requires a signed-in
  * staff member. Route handlers and pages still check roles themselves.
  */
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isApi = pathname.startsWith("/api/");
 

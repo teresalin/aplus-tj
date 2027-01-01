@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Button from "@mui/material/Button";
 import PageIcon from "@mui/icons-material/PaymentsOutlined";
-import Link from "next/link";
 
 import EmptyState from "@/components/EmptyState";
 import PageHeader from "@/components/layout/PageHeader";
+import ClientLink from "@/components/navigation/ClientLink";
 import LinkCard, { CardGrid } from "@/components/LinkCard";
 import { requirePageAccess } from "@/lib/authz";
 import { classService } from "@/modules/classes/class.service";
@@ -27,7 +27,7 @@ export default async function BillingPage() {
           title="No classes yet"
           description="Add a class first, then come back here."
           action={
-            <Button component={Link} href="/classes" variant="outlined">
+            <Button component={ClientLink} href="/classes" variant="outlined">
               Go to classes
             </Button>
           }
