@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { startOfUtcDay } from "@/lib/dates";
+import { schoolDay } from "@/lib/dates";
 
 // ========================================
 // PRISMA INCLUDE CONFIGS
@@ -64,7 +64,7 @@ export interface StaffOption {
 
 /** Staff work up to and including their leave date. */
 export const staffStatus = ({ leaveDate }: { leaveDate: Date | null }) =>
-  leaveDate && leaveDate < startOfUtcDay() ? "Left" : "Employed";
+  leaveDate && leaveDate < schoolDay() ? "Left" : "Employed";
 
 /** The staff to offer as teachers: not those who left, unless already chosen. */
 export function selectableTeachers(

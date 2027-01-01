@@ -118,7 +118,7 @@ Fill in `.env` (both Next.js and the Prisma CLI read it):
 | `NEXTAUTH_URL`, `NEXTAUTH_SECRET`          | NextAuth base URL and signing secret (`openssl rand -base64 32`)                 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth credentials                                                         |
 | `AUTH_ADMIN_EMAILS`, `AUTH_TEACHER_EMAILS` | Comma-separated emails, or `@domain` entries, that get the admin or teacher role |
-| `SCHOOL_TIMEZONE`                          | Decides which day a session is on (default `Asia/Taipei`)                        |
+| `SCHOOL_TIMEZONE`                          | Decides which day a session is on (default `Asia/Taipei`); rebuild to change it  |
 
 Teachers can record attendance only if their staff record has the email they sign in with.
 

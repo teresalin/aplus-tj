@@ -4,6 +4,8 @@ new Intl.DateTimeFormat("en", {
 });
 
 module.exports = {
+  // Browsers need it too. The build fixes its value, so both sides agree.
+  env: { SCHOOL_TIMEZONE: process.env.SCHOOL_TIMEZONE || "" },
   webpack: (config, _) => ({
     ...config,
     watchOptions: {

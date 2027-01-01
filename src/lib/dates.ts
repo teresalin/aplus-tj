@@ -5,7 +5,7 @@ import utc from "dayjs/plugin/utc";
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
-/** Decides which day a session is on. Server only: browsers don't get the variable. */
+/** Decides which day it is, and which day a session is on. Set by next.config.js at build time. */
 const SCHOOL_TIMEZONE = process.env.SCHOOL_TIMEZONE || "Asia/Taipei";
 
 type DateValue = Date | string | null | undefined;
