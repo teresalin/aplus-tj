@@ -66,19 +66,3 @@ describe.each([
     expect(schema.safeParse(input).success).toBe(true);
   });
 });
-
-describe.each([
-  ["student", UpdateStudentSchema],
-  ["staff", UpdateStaffSchema],
-] as const)("updating whether a %s is active", (_role, schema) => {
-  it("accepts on and off, and leaves it out when it wasn't sent", () => {
-    expect(schema.parse({ active: false })).toEqual({ active: false });
-    expect(schema.parse({ active: true })).toEqual({ active: true });
-    expect(schema.parse({})).toEqual({});
-  });
-
-  it("rejects anything that isn't a boolean", () => {
-    expect(schema.safeParse({ active: "false" }).success).toBe(false);
-    expect(schema.safeParse({ active: null }).success).toBe(false);
-  });
-});

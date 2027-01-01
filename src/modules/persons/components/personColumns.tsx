@@ -1,21 +1,29 @@
 import type { Person } from "@prisma/client";
 import type { GridColDef, GridColumnVisibilityModel } from "@mui/x-data-grid";
 
-import StatusChip from "@/components/StatusChip";
+import StatusChip, { type Status } from "@/components/StatusChip";
 import { formatDate } from "@/lib/dates";
 
 /** The fields every person list (students, staff, parents) shows. */
 export interface PersonRow {
   id: string;
   createdAt: Date;
-  person: Pick<
-    Person,
-    "name" | "gender" | "phone" | "email" | "dateOfBirth" | "active"
-  >;
+  person: Pick<Person, "name" | "gender" | "phone" | "email" | "dateOfBirth">;
 }
 
-/** Grid columns for a person list. */
-export function personColumns<R extends PersonRow>(): GridColDef<R>[] {
+/** Grid columns for a person list, with a status column if the list has one. */
+export function personColumns<R extends PersonRow>(
+  statusOf?: (row: R) => Status,
+): GridColDef<R>[] {
+  const statusColumn: GridColDef<R, Status> | undefined = statusOf && {
+    field: "status",
+    headerName: "Status",
+    minWidth: 120,
+    flex: 1,
+    display: "flex",
+    valueGetter: (_value, row) => statusOf(row),
+    renderCell: ({ value }) => value && <StatusChip status={value} />,
+  };
   return [
     { field: "id", headerName: "ID", minWidth: 50, flex: 1 },
     {
@@ -54,17 +62,7 @@ export function personColumns<R extends PersonRow>(): GridColDef<R>[] {
       valueGetter: (_value, row) => row.person.dateOfBirth,
       valueFormatter: (value) => formatDate(value),
     },
-    {
-      field: "active",
-      headerName: "Status",
-      minWidth: 100,
-      flex: 1,
-      display: "flex",
-      valueGetter: (_value, row) => row.person.active,
-      renderCell: ({ value }) => (
-        <StatusChip status={value ? "Active" : "Inactive"} />
-      ),
-    },
+    ...(statusColumn ? [statusColumn] : []),
     {
       field: "createdAt",
       headerName: "Created on",

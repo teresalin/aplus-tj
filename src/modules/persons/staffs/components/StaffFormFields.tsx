@@ -21,8 +21,6 @@ export interface StaffFormValues {
   roleId: string;
   hireDate: Dayjs | null;
   leaveDate: Dayjs | null;
-  /** Shown only when editing; new people start active. */
-  active: boolean;
 }
 
 export const emptyStaffFormValues: StaffFormValues = {
@@ -35,7 +33,6 @@ export const emptyStaffFormValues: StaffFormValues = {
   roleId: "",
   hireDate: null,
   leaveDate: null,
-  active: true,
 };
 
 export function toStaffFormValues(staff: Staff): StaffFormValues {
@@ -49,7 +46,6 @@ export function toStaffFormValues(staff: Staff): StaffFormValues {
     roleId: staff.roleId,
     hireDate: toPickerDate(staff.hireDate),
     leaveDate: toPickerDate(staff.leaveDate),
-    active: staff.person.active,
   };
 }
 

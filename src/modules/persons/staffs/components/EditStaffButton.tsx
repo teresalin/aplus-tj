@@ -8,7 +8,6 @@ import FormDialog from "@/components/FormDialog";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import type { Role } from "@/modules/roles";
 import type { Staff } from "@/modules/persons/staffs";
-import ActiveSwitch from "../../components/ActiveSwitch";
 import StaffFormFields, {
   toStaffFormValues,
   toStaffPayload,
@@ -52,18 +51,11 @@ export default function EditStaffButton({
         onSubmit={handleUpdateStaff}
       >
         {(values, setValues) => (
-          <>
-            <StaffFormFields
-              staff={values}
-              setFormData={setValues}
-              roles={roles}
-            />
-            <ActiveSwitch
-              active={values.active}
-              onChange={(active) => setValues((prev) => ({ ...prev, active }))}
-              helperText="Inactive staff aren't offered as teachers. This doesn't stop them from signing in, which is set up separately."
-            />
-          </>
+          <StaffFormFields
+            staff={values}
+            setFormData={setValues}
+            roles={roles}
+          />
         )}
       </FormDialog>
     </>

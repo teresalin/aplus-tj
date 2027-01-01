@@ -8,7 +8,6 @@ import FormDialog from "@/components/FormDialog";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 import type { Grade } from "@/modules/grades";
 import type { Student } from "@/modules/persons/students";
-import ActiveSwitch from "../../components/ActiveSwitch";
 import StudentFormFields, {
   toStudentFormValues,
   toStudentPayload,
@@ -52,18 +51,11 @@ export default function EditStudentButton({
         onSubmit={handleUpdateStudent}
       >
         {(values, setValues) => (
-          <>
-            <StudentFormFields
-              student={values}
-              setFormData={setValues}
-              grades={grades}
-            />
-            <ActiveSwitch
-              active={values.active}
-              onChange={(active) => setValues((prev) => ({ ...prev, active }))}
-              helperText="Becoming inactive doesn't end enrollments. Set a last day for each class on the Classes tab."
-            />
-          </>
+          <StudentFormFields
+            student={values}
+            setFormData={setValues}
+            grades={grades}
+          />
         )}
       </FormDialog>
     </>

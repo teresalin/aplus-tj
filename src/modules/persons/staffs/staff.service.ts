@@ -22,10 +22,13 @@ export class StaffService {
   /** Id/name list for dropdowns such as choosing a class teacher. */
   async getOptions(): Promise<StaffOption[]> {
     const staffs = await prisma.staff.findMany({
-      select: { id: true, person: { select: { name: true, active: true } } },
+      select: { id: true, leaveDate: true, person: { select: { name: true } } },
       orderBy: { person: { name: "asc" } },
     });
-    return staffs.map(({ id, person }) => ({ id, ...person }));
+    return staffs.map(({ person, ...staff }) => ({
+      ...staff,
+      name: person.name,
+    }));
   }
 
   async getWithClasses(id: string): Promise<StaffWithClasses | null> {
@@ -84,7 +87,6 @@ export class StaffService {
             ...(data.email && { email: data.email }),
             ...(data.dateOfBirth && { dateOfBirth: data.dateOfBirth }),
             ...(data.notes !== undefined && { notes: data.notes }),
-            ...(data.active !== undefined && { active: data.active }),
           },
         },
       },
