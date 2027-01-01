@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { startOfUtcDay } from "@/lib/dates";
+import { schoolDay } from "@/lib/dates";
 
 export const ASSIGNMENT_FILTERS = ["all", "upcoming", "past due"] as const;
 
@@ -28,9 +28,9 @@ export function dueDateFilter(
 ): Prisma.DateTimeNullableFilter | undefined {
   switch (filter) {
     case "upcoming":
-      return { gte: startOfUtcDay(now) };
+      return { gte: schoolDay(now) };
     case "past due":
-      return { lt: startOfUtcDay(now) };
+      return { lt: schoolDay(now) };
     case "all":
       return undefined;
   }

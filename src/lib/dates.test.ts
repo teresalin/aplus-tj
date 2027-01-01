@@ -1,10 +1,12 @@
 import dayjs from "dayjs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   dateToTimeOfDay,
   formatDate,
   fromPickerDate,
+  schoolDay,
+  startOfSchoolDay,
   startOfUtcDay,
   timeOfDayToDate,
   toPickerDate,
@@ -51,5 +53,49 @@ describe("startOfUtcDay", () => {
     expect(
       startOfUtcDay(new Date("2026-09-28T23:59:00.000Z")).toISOString(),
     ).toBe("2026-09-28T00:00:00.000Z");
+  });
+});
+
+describe("the school's days", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("changes day at midnight in Taipei", () => {
+    const day = (moment: string) => schoolDay(new Date(moment)).toISOString();
+    expect(day("2026-10-02T15:59:59.999Z")).toBe("2026-10-02T00:00:00.000Z");
+    expect(day("2026-10-02T16:00:00.000Z")).toBe("2026-10-03T00:00:00.000Z");
+    expect(startOfSchoolDay(new Date("2026-10-03")).toISOString()).toBe(
+      "2026-10-02T16:00:00.000Z",
+    );
+  });
+
+  it("starts a day with two midnights at the first", async () => {
+    // Which midnight Day.js picks depends on the current season.
+    vi.useFakeTimers({ now: new Date("2027-01-01T12:00:00.000Z") });
+    vi.stubEnv("SCHOOL_TIMEZONE", "America/Havana");
+    vi.resetModules();
+    const dates = await import("./dates");
+    expect(dates.startOfSchoolDay(new Date("2026-11-01")).toISOString()).toBe(
+      "2026-11-01T04:00:00.000Z",
+    );
+  });
+
+  it("uses SCHOOL_TIMEZONE when set, across daylight saving changes", async () => {
+    vi.stubEnv("SCHOOL_TIMEZONE", "America/New_York");
+    vi.resetModules();
+    const dates = await import("./dates");
+    const start = (day: string) =>
+      dates.startOfSchoolDay(new Date(day)).toISOString();
+    // Clocks go forward on 2026-03-08 and back on 2026-11-01.
+    expect(start("2026-03-08")).toBe("2026-03-08T05:00:00.000Z");
+    expect(start("2026-03-09")).toBe("2026-03-09T04:00:00.000Z");
+    expect(start("2026-11-01")).toBe("2026-11-01T04:00:00.000Z");
+    expect(start("2026-11-02")).toBe("2026-11-02T05:00:00.000Z");
+    expect(dates.schoolDay(new Date("2026-03-08T04:59:00.000Z"))).toEqual(
+      new Date("2026-03-07"),
+    );
   });
 });

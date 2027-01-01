@@ -36,6 +36,14 @@ describe("staff status", () => {
     expect(staffStatus({ leaveDate: day("2027-01-14") })).toBe("Left");
   });
 
+  it("changes at midnight at the school", () => {
+    const leaveDate = day("2027-01-15");
+    vi.setSystemTime(new Date("2027-01-15T15:59:00Z"));
+    expect(staffStatus({ leaveDate })).toBe("Employed");
+    vi.setSystemTime(new Date("2027-01-15T16:00:00Z")); // January 16th in Taipei
+    expect(staffStatus({ leaveDate })).toBe("Left");
+  });
+
   it("offers staff who left only where they are already chosen", () => {
     const teachers = [
       { id: "a", name: "An", leaveDate: null },

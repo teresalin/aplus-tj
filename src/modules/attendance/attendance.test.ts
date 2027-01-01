@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { buildAttendanceRows } from "./rows";
 import { addWeeks, parseWeekParam, startOfWeek, weekDates } from "./week";
 
 describe("week helpers", () => {
-  it("starts weeks on Sunday (UTC)", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("starts weeks on Sunday", () => {
     // 2026-09-26 is a Saturday; 2026-09-27 is a Sunday.
     expect(
       startOfWeek(new Date("2026-09-26T23:00:00.000Z")).toISOString(),
@@ -24,7 +26,14 @@ describe("week helpers", () => {
   });
 
   it("falls back to the current week for malformed input", () => {
-    expect(parseWeekParam("not-a-date")).toEqual(startOfWeek(new Date()));
+    expect(parseWeekParam("not-a-date")).toEqual(startOfWeek());
+  });
+
+  it("moves to the new week at midnight on Sunday at the school", () => {
+    vi.useFakeTimers({ now: new Date("2026-09-26T15:59:00.000Z") });
+    expect(parseWeekParam()).toEqual(new Date("2026-09-20"));
+    vi.setSystemTime(new Date("2026-09-26T16:00:00.000Z"));
+    expect(parseWeekParam()).toEqual(new Date("2026-09-27"));
   });
 
   it("lists the week's days and navigates between weeks", () => {
@@ -84,6 +93,15 @@ describe("buildAttendanceRows", () => {
       "2026-09-28": "Absent",
       "2026-09-30": "Absent",
     });
+  });
+
+  it("shows a session at 07:30 on Saturday in Taipei under Saturday", () => {
+    const [row] = buildAttendanceRows(
+      [enrolled("new", "Wu New", "2026-10-03")],
+      [{ startTime: new Date("2026-10-02T23:30:00.000Z"), attendances: [] }],
+      new Date("2026-10-03T02:00:00.000Z"),
+    );
+    expect(row.attendance).toEqual({ "2026-10-03": "Absent" });
   });
 
   it("leaves sessions outside a student's enrollment blank", () => {
