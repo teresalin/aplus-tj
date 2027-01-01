@@ -9,29 +9,55 @@ on:
   # Without CodeRabbit there is no approval to start this.
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review]
+  # Tries again, on the pull request's branch: update-prs.yml after bringing in
+  # main, and agents after the last review thread is closed.
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  # Finds out whether Sourcery has to stand in for CodeRabbit.
+  # Finds out whether to go on without a new approval by CodeRabbit: when its
+  # earlier one still holds, or when Sourcery has to stand in for it.
   fallback:
     if: >-
-      (github.event_name == 'pull_request' || github.event.review.user.login == 'sourcery-ai[bot]') &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      !github.event.pull_request.draft
+      github.event_name == 'workflow_dispatch' || (
+        (github.event_name == 'pull_request' || github.event.review.user.login == 'sourcery-ai[bot]') &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        !github.event.pull_request.draft
+      )
     runs-on: ubuntu-latest
     permissions:
       checks: read
+      contents: read
+      pull-requests: read
     outputs:
       needed: ${{ steps.wait.outputs.needed }}
+      review: ${{ steps.wait.outputs.review }}
+      pr: ${{ steps.wait.outputs.pr }}
+      base: ${{ steps.wait.outputs.base }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      SHA: ${{ github.event.pull_request.head.sha }}
+      SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      PR: ${{ github.event.pull_request.number }}
+      BASE: ${{ github.event.pull_request.base.ref }}
     steps:
+      # Only its history is read. Nothing in it is run.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0
+          persist-credentials: false
       - id: wait
         run: |
+          if [ -z "$PR" ]; then
+            pulls=$(gh api "repos/$GH_REPO/pulls?state=open&head=${GH_REPO%/*}:$GITHUB_REF_NAME" --jq '.[] | select((.draft | not) and .head.repo.full_name == env.GH_REPO) | "\(.number) \(.base.ref)"')
+            read -r PR BASE <<<"$pulls"
+            [ -n "$PR" ] || { echo "This branch has no open pull request, or only a draft."; exit 0; }
+          fi
+          printf '%s\n' "pr=$PR" "base=$BASE" >>"$GITHUB_OUTPUT"
+
           # Its check also passes when it is out of credit. Only the title differs.
           for try in {1..40}; do
             state=$(gh api "repos/$GH_REPO/commits/$SHA/check-runs?check_name=CodeRabbit" --jq '[.check_runs[] | select(.app.slug == "coderabbitai")] | max_by(.id) // empty | if .conclusion == "success" and .output.title != "Finished" then "not reviewed" else .conclusion // "running" end')
@@ -39,12 +65,35 @@ jobs:
             sleep 30
           done
           echo "CodeRabbit: ${state:-missing}"
-          # After a review, its approval starts the merge instead.
           case "$state" in
-            success | failure | action_required) ;;
+            success) ;;
+            failure | action_required) exit 0 ;;
             running) echo "::error::CodeRabbit is still reviewing. Run this job again once it is done."; exit 1 ;;
-            *) echo "needed=true" >>"$GITHUB_OUTPUT" ;;
+            *) echo "needed=true" >>"$GITHUB_OUTPUT"; exit 0 ;;
           esac
+
+          # CodeRabbit doesn't approve again after main is merged in. Its last
+          # verdict still holds if nothing else was added since.
+          verdicts=$(gh api --paginate "repos/$GH_REPO/pulls/$PR/reviews" --jq '.[] | select(.user.login == "coderabbitai[bot]" and (.state | IN("APPROVED", "CHANGES_REQUESTED", "DISMISSED"))) | "\(.state) \(.id) \(.commit_id)"')
+          read -r verdict review approved <<<"$(tail -n 1 <<<"$verdicts")"
+          [ "$verdict" = APPROVED ] || { echo "CodeRabbit hasn't approved this."; exit 0; }
+          if [ "$approved" = "$SHA" ] && [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            echo "The approval starts the merge itself."
+            exit 0
+          fi
+          commit=$SHA
+          while [ "$commit" != "$approved" ]; do
+            read -r own merged extra <<<"$(git log -1 --format=%P "$commit")"
+            # Merging again has to give the same files, so nothing was slipped in.
+            if [ -z "$merged" ] || [ -n "$extra" ] ||
+              ! git merge-base --is-ancestor "$merged" "origin/$BASE" ||
+              [ "$(git merge-tree --write-tree "$own" "$merged")" != "$(git rev-parse "$commit^{tree}")" ]; then
+              echo "There is new code since CodeRabbit's approval."
+              exit 0
+            fi
+            commit=$own
+          done
+          printf '%s\n' needed=true "review=$review" >>"$GITHUB_OUTPUT"
 
   # Runs again here so that what gets merged was tested against today's main.
   checks:
@@ -61,7 +110,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   merge:
-    needs: checks
+    needs: [fallback, checks]
     # Without this, a skipped fallback job would skip the merge too.
     if: ${{ !cancelled() && needs.checks.result == 'success' }}
     runs-on: ubuntu-latest
@@ -73,11 +122,11 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      PR: ${{ github.event.pull_request.number }}
+      PR: ${{ github.event.pull_request.number || needs.fallback.outputs.pr }}
       # CodeRabbit's approval, or empty when Sourcery stands in for it.
-      REVIEW: ${{ github.event.review.user.login == 'coderabbitai[bot]' && github.event.review.id || '' }}
-      SHA: ${{ github.event.review.user.login == 'coderabbitai[bot]' && github.event.review.commit_id || github.event.pull_request.head.sha }}
-      BASE: ${{ github.event.pull_request.base.ref }}
+      REVIEW: ${{ github.event.review.user.login == 'coderabbitai[bot]' && github.event.review.id || needs.fallback.outputs.review }}
+      SHA: ${{ github.event.review.user.login == 'coderabbitai[bot]' && github.event.review.commit_id || github.event.pull_request.head.sha || github.sha }}
+      BASE: ${{ github.event.pull_request.base.ref || needs.fallback.outputs.base }}
     steps:
       - name: Merge, unless a person should decide
         id: merge
@@ -85,6 +134,8 @@ jobs:
           pr="repos/$GH_REPO/pulls/$PR"
           # Waiting for a person isn't a failure, so the check stays green.
           stop() { echo "::notice::Not merging: $1 Check it and merge it yourself."; exit 0; }
+          # Something else starts this again, so nobody has to do anything.
+          later() { echo "::notice::Not merging yet: $1"; exit 0; }
 
           # Each answer gets its own line, because a failed request inside a
           # comparison would look like a reason to stop.
@@ -129,16 +180,24 @@ jobs:
             [ -z "$outsiders" ] || stop "someone without access to this repo commented on this PR."
           done
 
-          # Things that can change while CI runs. GITHUB_SHA is the merge commit
-          # CI tested; its parents are the base and the PR commit.
-          approval=APPROVED
-          [ -z "$REVIEW" ] || approval=$(gh api "$pr/reviews/$REVIEW" --jq '.state')
-          [ "$approval" = APPROVED ] || stop "CodeRabbit's approval was withdrawn."
+          # Things that can change while CI runs.
+          approval="APPROVED $SHA"
+          [ -z "$REVIEW" ] || approval=$(gh api "$pr/reviews/$REVIEW" --jq '"\(.state) \(.commit_id)"')
+          approved=${approval#* }
+          [ "${approval% *}" = APPROVED ] || stop "CodeRabbit's approval was withdrawn."
           retargeted=$(gh api --paginate "repos/$GH_REPO/issues/$PR/timeline" --jq '.[] | select(.event | IN("base_ref_changed", "automatic_base_change_succeeded")) | .event')
           [ -z "$retargeted" ] || stop "its target branch was changed, so the reviews may not cover all of it."
-          tested=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq '[.parents[].sha] | join(" ")')
           live=$(gh api "repos/$GH_REPO/git/ref/heads/$BASE" --jq '.object.sha')
-          [ "$tested" = "$live $SHA" ] || stop "$BASE or this PR changed after CI tested it."
+          if [ "$GITHUB_SHA" = "$SHA" ]; then
+            # Started on the branch, so CI tested the branch itself.
+            behind=$(gh api "repos/$GH_REPO/compare/$live...$SHA" --jq '.behind_by')
+          else
+            # GITHUB_SHA is the merge commit CI tested; its parents are the base
+            # and the PR commit.
+            tested=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq '[.parents[].sha] | join(" ")')
+            [ "$tested" = "$live $SHA" ] && behind=0 || behind=1
+          fi
+          [ "$behind" = 0 ] || later "$BASE or this PR changed after CI tested it. update-prs.yml brings in $BASE and starts this again."
 
           # From here on, what the reviews say. It's read last, and their checks
           # first, because a reviewer posts its findings before its check completes.
@@ -159,24 +218,39 @@ jobs:
           fi
 
           # Sourcery's check passes even when it left smaller findings.
-          open=$(gh api graphql --paginate -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" -F pr="$PR" -f query='
+          threads=$(gh api graphql --paginate -F owner="${GH_REPO%/*}" -F name="${GH_REPO#*/}" -F pr="$PR" -f query='
             query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) {
               repository(owner: $owner, name: $name) {
                 pullRequest(number: $pr) {
                   reviewThreads(first: 100, after: $endCursor) {
                     pageInfo { hasNextPage endCursor }
-                    nodes { isResolved }
+                    nodes {
+                      isResolved
+                      resolvedBy { login }
+                      comments(first: 1) { nodes { author { login } originalCommit { oid } } }
+                    }
                   }
                 }
               }
-            }' --jq '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved | not) | "open"')
-          [ -z "$open" ] || stop "it has open review threads."
+            }' --jq '.data.repository.pullRequest.reviewThreads.nodes[]
+              | .comments.nodes[0] as $first
+              | if (.isResolved | not) then "open"
+                elif $first.author.login != "coderabbitai" then empty
+                elif .resolvedBy.login == "coderabbitai[bot]" then "withdrawn \($first.originalCommit.oid)"
+                else "closed \($first.originalCommit.oid)" end')
+          ! grep -qx open <<<"$threads" || stop "it has open review threads."
 
-          # A dismissed review no longer says what it was, so it counts too.
-          objections=$(gh api --paginate "$pr/reviews" --jq '.[] | select(.user.login == "coderabbitai[bot]" and (.state | IN("CHANGES_REQUESTED", "DISMISSED"))) | .commit_id')
-          if grep -qx "$SHA" <<<"$objections"; then
-            stop "CodeRabbit asked for changes on this same commit, or one of its reviews of it was dismissed."
-          fi
+          # Approving the commit it objected to is fine only if it closed each of
+          # those findings itself. A dismissed review no longer says what it was.
+          objections=$(gh api --paginate "$pr/reviews" --jq '.[] | select(.user.login == "coderabbitai[bot]" and (.state | IN("CHANGES_REQUESTED", "DISMISSED"))) | "\(.state) \(.commit_id)"')
+          for commit in "$SHA" "$approved"; do
+            if grep -qx "DISMISSED $commit" <<<"$objections" || {
+              grep -qx "CHANGES_REQUESTED $commit" <<<"$objections" &&
+                { ! grep -qx "withdrawn $commit" <<<"$threads" || grep -qx "closed $commit" <<<"$threads"; }
+            }; then
+              stop "CodeRabbit asked for changes on the commit it approved and didn't withdraw them, or one of its reviews of it was dismissed."
+            fi
+          done
 
           # Sourcery's check passes even when it asks for a person. It may not repeat that
           # after a push, so its latest assessment counts, whichever commit it is on.

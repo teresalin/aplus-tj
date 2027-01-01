@@ -102,6 +102,16 @@ it("says when the only review isn't an approval", () => {
   ]) {
     expect(run({ reviews })).toContain(reason);
   }
+
+  // Merging main in keeps an approval. New code doesn't.
+  const commit = (sha, parents) => ({ sha, parents: Array(parents) });
+  const since = (parents) =>
+    run({
+      reviews: [review("APPROVED", "old")],
+      commits: [commit("old", 1), commit("new", parents)],
+    });
+  expect(since(2)).not.toContain(reason);
+  expect(since(1)).toContain(reason);
 });
 
 it("asks for a review, not a person, when nobody reviewed all of it", () => {

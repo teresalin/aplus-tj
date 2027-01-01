@@ -11,8 +11,8 @@ This applies to every agent, on every machine. Whenever you open a pull request 
    - `COVERED BY THE OTHER REVIEWER`: the other reviewer has reviewed the whole pull request. Nothing to fix, and don't wait for this one. If it is out of credit, mention it to the user.
    - `NOT FULLY REVIEWED`: no single reviewer has reviewed the whole pull request up to this commit. First fix whatever else it printed and push. When nothing is left to fix, comment `@coderabbitai review`. If CodeRabbit is out of credit, comment `@sourcery-ai review` instead: that starts a full review, while its automatic check after a push only covers its old findings and security. Then run this again. If neither can review, tell the user.
    - `NO CI RUN`: fix any `CONFLICT` it also printed, because GitHub doesn't run CI on a conflict. Otherwise tell the user.
-   - `NEEDS A PERSON TO MERGE`: nothing to fix. Tell the user why, and don't undo a change to get past it.
-   - `SOURCERY WANTS A PERSON`: nothing to fix by itself. Show it to the user as step 5 says.
+   - `NEEDS A PERSON TO MERGE`: first do what step 5 says. If it is still there, tell the user why, and don't undo a change to get past it.
+   - `SOURCERY WANTS A PERSON`: nothing to fix by itself. If it assessed an earlier commit, do step 5 first. Otherwise show it to the user as step 6 says.
    - `REVIEW`: a review's own text. If it is only a summary or praise, there is nothing to fix, and with nothing else printed the pull request counts as clean.
    - `EARLIER, not marked fixed`: a finding from a previous round. Make sure it was left on purpose.
    - `CLEAN` or `MERGED`: there is nothing new. Go to step 5.
@@ -24,9 +24,13 @@ This applies to every agent, on every machine. Whenever you open a pull request 
    Fixes-review-comment: 123456789
    ```
 
-   That closes the finding's thread if a bot opened it, and the pull request merges only when every thread is closed. People close their own threads, so tell the user about those. Never add the line for a finding you didn't fix.
+   That closes the finding's thread if a bot opened it, and the pull request merges only when every thread is closed. People close their own threads, so tell the user about those. Never add the line for a finding you didn't fix. Reply to it in its thread instead, with the reason it is wrong or left out. CodeRabbit closes the thread itself if it agrees. Never close it for the reviewer.
 
-5. Tell the user what you fixed, what you left and why, and whether they need to do anything. The user should never have to open GitHub to read a review. If Sourcery wants a person, put this in your reply, in plain words:
+5. When nothing is left to fix, give the pull request a fair chance to merge by itself. Do each of these at most once per commit, only if it applies, then go back to step 1:
+   - Sourcery asked for a person on an earlier commit: comment `@sourcery-ai review`, so that it assesses the fixed code.
+   - CodeRabbit finished without approving, and every thread is closed: comment `@coderabbitai full review`. Never ask it to approve.
+   - Everything is approved, but the merge stopped for a reason that is gone, such as a thread that was open then: run `gh workflow run merge-approved.yml --ref <branch>`. It checks everything again, and merges only if nothing is in the way.
+6. Tell the user what you fixed, what you left and why, and whether they need to do anything. The user should never have to open GitHub to read a review. If Sourcery wants a person, put this in your reply, in plain words:
    - what Sourcery's assessment says, including the risk it names;
    - every finding that is still open: what it is, how serious, and whether you agree after checking the code;
    - whether you would merge, and what the user has to decide.

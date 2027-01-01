@@ -73,6 +73,7 @@ export function report({
   reviews,
   conversation,
   messages,
+  commits = [],
   checks,
   stops,
   pr,
@@ -142,14 +143,17 @@ export function report({
     (item) => !trusted(item),
   );
   // Nor when CodeRabbit reviewed it but had doubts, or its approval is gone.
+  // An approval still holds once main was merged in, but not after new code.
+  const verdict = reviews.findLast(
+    (r) => r.user?.login === "coderabbitai[bot]" && r.state !== "COMMENTED",
+  );
+  const approvedAt = commits.findIndex((c) => c.sha === verdict?.commit_id);
+  const holds =
+    verdict?.commit_id === sha ||
+    (approvedAt >= 0 &&
+      commits.slice(approvedAt + 1).every((c) => c.parents.length > 1));
   const unapproved =
-    reviewed("CodeRabbit") &&
-    !reviews.some(
-      (r) =>
-        r.user?.login === "coderabbitai[bot]" &&
-        r.commit_id === sha &&
-        r.state === "APPROVED",
-    );
+    reviewed("CodeRabbit") && !(verdict?.state === "APPROVED" && holds);
   for (const reason of [
     // NOT FULLY REVIEWED already says this, and a person isn't needed for it.
     ...stops.filter((s) => !s.startsWith("no reviewer has reviewed")),
@@ -328,6 +332,7 @@ async function main() {
       reviews,
       conversation,
       messages,
+      commits,
       checks,
       stops,
       pr,

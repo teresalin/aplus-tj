@@ -33,6 +33,8 @@ case "$*" in
     [ -f "$(dirname "$0")/asked" ] && [ -f "$(dirname "$0")/rerun.json" ] && name=rerun
     touch "$(dirname "$0")/asked" ;;
   */files*) name=files ;;
+  */pulls\\?*) name=pulls ;;
+  */compare/*) name=compare ;;
   */pulls/1/commits*) name=commits ;;
   */reviews/9*) name=approval ;;
   */reviews*) name=reviews ;;
@@ -71,17 +73,30 @@ const outOfCredit = {
     },
   ],
 };
-const threads = (...resolved) => ({
+// Who closed each of CodeRabbit's threads, or null while it is open.
+const threads = (...closers) => ({
   data: {
     repository: {
       pullRequest: {
         reviewThreads: {
-          nodes: resolved.map((isResolved) => ({ isResolved })),
+          nodes: closers.map((login) => ({
+            isResolved: login !== null,
+            resolvedBy: login && { login },
+            comments: {
+              nodes: [
+                {
+                  author: { login: "coderabbitai" },
+                  originalCommit: { oid: "head" },
+                },
+              ],
+            },
+          })),
         },
       },
     },
   },
 });
+const AGENT = "github-actions[bot]";
 // Each conclusion is one run of the check, oldest first. null is still running.
 const runs = (slug, conclusions) => ({
   check_runs: conclusions.map((conclusion, id) => ({
@@ -94,20 +109,21 @@ const runs = (slug, conclusions) => ({
 const sourcery = (...conclusions) => runs("sourcery-ai", conclusions);
 const coderabbit = (...conclusions) => runs("coderabbitai", conclusions);
 
-function merge(answers, review = "9", step = mergeStep) {
+function merge(answers, review = "9", step = mergeStep, { cwd, env } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "merge-approved-"));
   const all = {
     sourcery: sourcery("success"),
     coderabbit: coderabbit("success"),
-    threads: threads(true),
+    threads: threads(AGENT),
     files: [{ filename: "src/a.ts" }],
     commits: [{ author: { login: "owner" } }],
-    approval: { state: "APPROVED" },
+    approval: { state: "APPROVED", commit_id: "head" },
     reviews: [approved],
     comments: [],
     timeline: [{ event: "committed" }, { event: "reviewed" }],
     tested: { parents: [{ sha: "base" }, { sha: "head" }] },
     live: { object: { sha: "base" } },
+    compare: { behind_by: 0 },
     pr: { commits: 1, base: { ref: "main" } },
     ...answers,
   };
@@ -122,6 +138,7 @@ function merge(answers, review = "9", step = mergeStep) {
     const log = execFileSync("bash", ["-e", join(dir, "step.sh")], {
       encoding: "utf8",
       stdio: "pipe",
+      cwd,
       env: {
         ...process.env,
         // Keeps the wait for a running review from taking 20 minutes.
@@ -134,6 +151,8 @@ function merge(answers, review = "9", step = mergeStep) {
         SHA: "head",
         BASE: "main",
         GITHUB_SHA: "tested",
+        GITHUB_EVENT_NAME: "pull_request",
+        ...env,
       },
     });
     return log + readFileSync(join(dir, "output"), "utf8");
@@ -233,11 +252,10 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
     ["'running'", { sourcery: sourcery(null) }],
     ["'running'", { sourcery: sourcery("success", null) }],
     ["a review is 'running'", { coderabbit: coderabbit("skipped", null) }],
-    ["open review threads", { threads: threads(true, false) }],
+    ["open review threads", { threads: threads(AGENT, null) }],
     ["review rules", { files: [{ filename: "AGENTS.md" }] }],
     ["withdrawn", { approval: { state: "DISMISSED" } }],
     ["target branch", { timeline: [{ event: "base_ref_changed" }] }],
-    ["changed after CI", { live: { object: { sha: "newer" } } }],
     [
       "without access",
       {
@@ -251,6 +269,132 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
     expect(output).not.toContain("MERGED");
     expect(output).not.toContain("merged=true");
     expect(output).not.toContain("FAILED");
+  });
+
+  it("waits for the next attempt when main changed during CI", () => {
+    const output = merge({ live: { object: { sha: "newer" } } });
+    expect(output).toContain("Not merging yet: main or this PR changed");
+    expect(output).not.toContain("MERGED");
+  });
+
+  it("merges a branch tested by itself only if it has all of main", () => {
+    const onBranch = (behind_by) =>
+      merge({ compare: { behind_by } }, "9", mergeStep, {
+        env: { GITHUB_SHA: "head" },
+      });
+    expect(onBranch(0)).toContain("MERGED");
+    expect(onBranch(1)).toContain("Not merging yet");
+  });
+
+  it("accepts an approval after objections only if CodeRabbit withdrew them", () => {
+    const objection = bot("coderabbitai", "", "head", "CHANGES_REQUESTED");
+    const reviews = [objection, approved];
+    const CODERABBIT = "coderabbitai[bot]";
+    const closedBy = (...closers) =>
+      merge({ reviews, threads: threads(...closers) });
+    expect(closedBy(CODERABBIT, CODERABBIT)).toContain("MERGED");
+    for (const closers of [[], [AGENT], ["owner"], [CODERABBIT, AGENT]]) {
+      expect(closedBy(...closers)).toContain("didn't withdraw them");
+    }
+    // Merging main in doesn't hide them.
+    const later = merge({ reviews, threads: threads(AGENT) }, "9", mergeStep, {
+      env: { SHA: "merge", GITHUB_SHA: "merge" },
+    });
+    expect(later).toContain("didn't withdraw them");
+  });
+
+  describe("an approval of an earlier commit", () => {
+    // Runs the fallback step in a repository where main moved on after the
+    // approval, and `change` then adds to the branch.
+    function carry(change, { state = "APPROVED", env = {}, pulls = [] } = {}) {
+      const cwd = mkdtempSync(join(tmpdir(), "carry-"));
+      const git = (...args) =>
+        execFileSync(
+          "git",
+          ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args],
+          { cwd, encoding: "utf8", stdio: "pipe" },
+        ).trim();
+      const commit = (file) => {
+        writeFileSync(join(cwd, file), "text\n");
+        git("add", ".");
+        git("commit", "-qm", file);
+      };
+      try {
+        git("init", "-qb", "main");
+        commit("start");
+        git("checkout", "-qb", "feature");
+        commit("feature");
+        const reviewed = git("rev-parse", "HEAD");
+        git("checkout", "-q", "main");
+        commit("other");
+        git("update-ref", "refs/remotes/origin/main", "main");
+        git("checkout", "-q", "feature");
+        change({ git, commit, cwd });
+        return merge(
+          { reviews: [bot("coderabbitai", "", reviewed, state)], pulls },
+          "",
+          fallbackStep,
+          { cwd, env: { SHA: git("rev-parse", "HEAD"), ...env } },
+        );
+      } finally {
+        rmSync(cwd, { recursive: true, force: true });
+      }
+    }
+    const mergeMain = ({ git }) => git("merge", "-q", "--no-edit", "main");
+
+    it("still holds after only main was merged in", () => {
+      const output = carry(mergeMain);
+      expect(output).toContain("needed=true");
+      expect(output).toMatch(/^review=/m);
+    });
+
+    it("doesn't hold once it was withdrawn", () => {
+      for (const state of ["CHANGES_REQUESTED", "DISMISSED"]) {
+        expect(carry(mergeMain, { state })).not.toContain("needed=true");
+      }
+    });
+
+    it.each([
+      ["a new commit", ({ commit }) => commit("more")],
+      [
+        "a merge with something added",
+        ({ git, cwd }) => {
+          git("merge", "-q", "--no-commit", "--no-ff", "main");
+          writeFileSync(join(cwd, "feature"), "changed\n");
+          git("add", ".");
+          git("commit", "-qm", "merge");
+        },
+      ],
+      [
+        "a merge of another branch",
+        ({ git, commit }) => {
+          git("checkout", "-qb", "side", "main");
+          commit("side");
+          git("checkout", "-q", "feature");
+          git("merge", "-q", "--no-edit", "side");
+        },
+      ],
+    ])("doesn't cover %s", (_, change) => {
+      const output = carry(change);
+      expect(output).toContain("new code since CodeRabbit's approval");
+      expect(output).not.toContain("needed=true");
+    });
+
+    it("finds the branch's pull request when started by hand", () => {
+      const env = { PR: "", GITHUB_REF_NAME: "feature" };
+      const pull = (draft) => ({
+        number: 7,
+        draft,
+        head: { repo: { full_name: "owner/repo" } },
+        base: { ref: "main" },
+      });
+      const output = carry(mergeMain, { env, pulls: [pull(false)] });
+      expect(output).toContain("pr=7\nbase=main");
+      expect(output).toContain("needed=true");
+      expect(carry(mergeMain, { env, pulls: [pull(true)] })).not.toContain(
+        "needed=true",
+      );
+    });
   });
 
   it("starts CI on the base branch only after a merge", () => {

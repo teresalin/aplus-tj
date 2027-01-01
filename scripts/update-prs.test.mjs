@@ -27,6 +27,7 @@ case "$*" in
   */commits/sha-skipped/*) echo '{"check_runs":[{"conclusion":"skipped"}]}' | jq "$4" ;;
   */commits/sha-*) echo 1 ;;
   "workflow run ci.yml --ref behind-no-ci") exit 1 ;;
+  "workflow run merge-approved.yml --ref "*) echo "Merge for $5" ;;
   "workflow run ci.yml --ref "*) echo "CI for $5" ;;
   *) echo "unexpected: $*" >&2; exit 1 ;;
 esac
@@ -55,11 +56,12 @@ function update(...branches) {
   }
 }
 
-it("starts CI only for a branch that got new code", () => {
+it("starts CI and a merge only for a branch that got new code", () => {
   const { status, output } = update("current", "behind");
   expect(status).toBe(0);
   expect(output).toContain("CI for behind");
-  expect(output).not.toContain("CI for current");
+  expect(output).toContain("Merge for behind");
+  expect(output).not.toMatch(/for current/);
 });
 
 it("warns about a conflict without failing, and goes on", () => {
