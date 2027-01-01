@@ -33,7 +33,7 @@ There is no public demo deployment or screenshots in the repository yet.
 
 | Area           | Technology                                                                                                                    |
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Frontend       | Next.js 15.5 (App Router), React 19, TypeScript (strict), MUI 5, MUI X Data Grid and Date Pickers, react-big-calendar, Day.js |
+| Frontend       | Next.js 16 (App Router), React 19, TypeScript (strict), MUI 5, MUI X Data Grid and Date Pickers, react-big-calendar, Day.js   |
 | Backend        | Next.js Server Components for reads, Route Handlers for writes, zod validation                                                |
 | Database       | PostgreSQL with Prisma ORM (schema and migrations in `prisma/`)                                                               |
 | Authentication | NextAuth.js with Google OAuth and JWT sessions; roles assigned from environment allowlists                                    |
@@ -46,7 +46,7 @@ Pages are **Server Components** that load their data directly from a small servi
 
 ```mermaid
 flowchart LR
-  B["Browser"] --> M["Middleware: signed in? staff role?"]
+  B["Browser"] --> M["Proxy: signed in? staff role?"]
   M --> P["Server Component page: checks access, loads data"]
   P --> S["Domain services (server-only)"]
   S --> DB[("PostgreSQL via Prisma")]
@@ -62,7 +62,7 @@ flowchart LR
 
 ## Engineering highlights
 
-- **Layered authorization.** Middleware turns away anyone who isn't signed-in staff. Each page and each route handler checks the role again (`requirePageAccess`, `authorize`), so no single check is load-bearing. Roles come from `AUTH_ADMIN_EMAILS` / `AUTH_TEACHER_EMAILS` and are covered by tests.
+- **Layered authorization.** The proxy turns away anyone who isn't signed-in staff. Each page and each route handler checks the role again (`requirePageAccess`, `authorize`), so no single check is load-bearing. Roles come from `AUTH_ADMIN_EMAILS` / `AUTH_TEACHER_EMAILS` and are covered by tests.
 - **Validation and consistent errors.** Every write is validated with zod. Errors map to the right HTTP status (400, 401, 403, 404, 409) with a `{ error, details }` body; database constraint violations become readable 409/404 responses. Unexpected errors return a generic 500 without leaking internals.
 - **Server/client boundary.** Database code is marked `server-only`, so it can't end up in the browser bundle, and pages pass plain data down to small client components.
 - **Types derived from queries.** Prisma `include`/`select` configs double as the source of domain types (`Prisma.ClassGetPayload<…>`), so the UI's types always match what the query returns. TypeScript runs in `strict` mode.
@@ -91,7 +91,7 @@ src/
   components/          Shared UI (FormDialog, ConfirmDialog, DataGrid, layout, navigation)
   hooks/               Shared client hooks (API mutations, pending-action guard)
   lib/                 Auth, API error handling, validation and date helpers, Prisma client
-  middleware.ts        Sign-in and role gate for pages and API
+  proxy.ts             Sign-in and role gate for pages and API
 prisma/                Database schema and migrations
 ```
 
@@ -168,5 +168,4 @@ While neither reviewer has reviewed all of it, up to the latest commit, it waits
 ## Future improvements
 
 - **Billing:** tuition records and payments. The database tables exist; the UI is still a placeholder.
-- **Upgrade** to Next.js 16 and ESLint 9. Next.js 15 gets security fixes only [until January 31, 2027](https://nextjs.org/support-policy).
 - **End-to-end tests** (for example Playwright) for the main create/edit flows, plus screenshots or a demo deployment.

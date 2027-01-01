@@ -7,7 +7,7 @@ import IconButton from "@mui/material/IconButton";
 import MenuIcon from "@mui/icons-material/Menu";
 import type { Theme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { Fragment, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import Brand from "./Brand";
 import ColorModeButton from "./ColorModeButton";
@@ -101,10 +101,7 @@ export default function AppShell({
             py: { xs: 3, md: 4 },
           }}
         >
-          {/* The keyed Fragment works around a hydration bug in the React that
-              Next.js 15.5 bundles: a DOM element whose direct child is still
-              loading fails to hydrate (React error #418). React 19.3 fixes it. */}
-          <Fragment key="page">{children}</Fragment>
+          {children}
         </Box>
       </Box>
     </Box>

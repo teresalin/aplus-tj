@@ -1,11 +1,13 @@
 "use client";
 
 import dayjs from "dayjs";
-import React from "react";
+import { useSyncExternalStore } from "react";
+
+const subscribe = () => () => {};
 
 /**
- * Formats a timestamp in the viewer's timezone. Rendered after hydration, since
- * the server's timezone can differ from the browser's.
+ * Formats a timestamp in the viewer's timezone. Empty until after hydration,
+ * since the server's timezone can differ from the browser's.
  */
 export default function LocalDateTime({
   value,
@@ -14,11 +16,11 @@ export default function LocalDateTime({
   value: Date;
   format: string;
 }) {
-  const [text, setText] = React.useState("");
-
-  React.useEffect(() => {
-    setText(dayjs(value).format(format));
-  }, [value, format]);
+  const text = useSyncExternalStore(
+    subscribe,
+    () => dayjs(value).format(format),
+    () => "",
+  );
 
   return <>{text}</>;
 }
