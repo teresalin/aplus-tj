@@ -9,7 +9,7 @@ import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 
 import IconLabel from "@/components/IconLabel";
-import StatusChip from "@/components/StatusChip";
+import StatusChip, { type Status } from "@/components/StatusChip";
 import { formatDate } from "@/lib/dates";
 
 const avatarByGender = {
@@ -21,13 +21,12 @@ const avatarByGender = {
 /** Avatar, name, and contact details at the top of a person's page. */
 export function PersonHeader({
   person,
+  status,
   subtitle,
   action,
 }: {
-  person: Pick<
-    Person,
-    "name" | "gender" | "email" | "phone" | "dateOfBirth" | "active"
-  >;
+  person: Pick<Person, "name" | "gender" | "email" | "phone" | "dateOfBirth">;
+  status: Status;
   subtitle?: ReactNode;
   action?: ReactNode;
 }) {
@@ -57,7 +56,7 @@ export function PersonHeader({
             <Typography variant="h1" sx={{ fontSize: "1.5rem" }}>
               {person.name}
             </Typography>
-            <StatusChip status={person.active ? "Active" : "Inactive"} />
+            <StatusChip status={status} />
           </Stack>
           {subtitle && (
             <Typography color="text.secondary">{subtitle}</Typography>
