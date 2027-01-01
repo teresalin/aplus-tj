@@ -20,5 +20,10 @@ describe("dueDateFilter", () => {
     expect(dueDateFilter("upcoming", now)).toEqual({ gte: today });
     expect(dueDateFilter("past due", now)).toEqual({ lt: today });
     expect(dueDateFilter("all", now)).toBeUndefined();
+    // Midnight in Taipei ends the due day.
+    const midnight = new Date("2026-09-27T16:00:00.000Z");
+    expect(dueDateFilter("past due", midnight)).toEqual({
+      lt: new Date("2026-09-28"),
+    });
   });
 });

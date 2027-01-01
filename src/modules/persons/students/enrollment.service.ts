@@ -3,7 +3,12 @@ import type { Prisma } from "@prisma/client";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import prisma from "@/lib/prisma";
-import { formatDate, startOfUtcDay } from "@/lib/dates";
+import {
+  formatDate,
+  schoolDay,
+  startOfSchoolDay,
+  startOfUtcDay,
+} from "@/lib/dates";
 import { HttpError, NotFoundError } from "@/lib/errors/custom-errors";
 import type { EnrollmentPeriod } from "@/modules/sessions/roster";
 import {
@@ -53,9 +58,9 @@ async function lockEnrollment(
 /** Session start times on the days of a period, first and last included. */
 function startsDuring({ startDate, endDate }: EnrollmentPeriod) {
   return {
-    gte: startOfUtcDay(startDate),
+    gte: startOfSchoolDay(startDate),
     ...(endDate && {
-      lt: dayjs.utc(endDate).startOf("day").add(1, "day").toDate(),
+      lt: startOfSchoolDay(dayjs.utc(endDate).add(1, "day").toDate()),
     }),
   };
 }
@@ -97,7 +102,7 @@ async function assertAvailable(
   }
 
   // Past days can't be overfilled any more, so only places from today on count.
-  const today = startOfUtcDay();
+  const today = schoolDay();
   if (cls.capacity === null || (period.endDate && period.endDate < today)) {
     return;
   }
@@ -157,7 +162,7 @@ export class EnrollmentService {
       if (leftOut) {
         throw new HttpError(
           409,
-          `This student attended the class on ${formatDate(leftOut.startTime)}, which those dates leave out.`,
+          `This student attended the class on ${formatDate(schoolDay(leftOut.startTime))}, which those dates leave out.`,
         );
       }
 

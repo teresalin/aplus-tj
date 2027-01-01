@@ -66,7 +66,7 @@ flowchart LR
 - **Validation and consistent errors.** Every write is validated with zod. Errors map to the right HTTP status (400, 401, 403, 404, 409) with a `{ error, details }` body; database constraint violations become readable 409/404 responses. Unexpected errors return a generic 500 without leaking internals.
 - **Server/client boundary.** Database code is marked `server-only`, so it can't end up in the browser bundle, and pages pass plain data down to small client components.
 - **Types derived from queries.** Prisma `include`/`select` configs double as the source of domain types (`Prisma.ClassGetPayload<…>`), so the UI's types always match what the query returns. TypeScript runs in `strict` mode.
-- **Date handling.** Date-only fields (birthdays, due dates) are stored as UTC midnight and formatted in UTC, and date pickers convert to `YYYY-MM-DD` without timezone shifts. The tests run in the Asia/Taipei timezone, where a naive conversion would move dates back a day.
+- **Date handling.** Date-only fields (birthdays, due dates) are stored as UTC midnight and formatted in UTC, and date pickers convert to `YYYY-MM-DD` without timezone shifts. Sessions are moments in time, and `SCHOOL_TIMEZONE` decides which day they are on. The tests run in the Asia/Taipei timezone, where a naive conversion would move dates back a day.
 - **Reusable UI:**
   - `FormDialog` keeps its form state inside the dialog, so every opening starts fresh, and it blocks double submits.
   - `ConfirmDialog` handles destructive actions.
@@ -118,6 +118,7 @@ Fill in `.env` (both Next.js and the Prisma CLI read it):
 | `NEXTAUTH_URL`, `NEXTAUTH_SECRET`          | NextAuth base URL and signing secret (`openssl rand -base64 32`)                 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth credentials                                                         |
 | `AUTH_ADMIN_EMAILS`, `AUTH_TEACHER_EMAILS` | Comma-separated emails, or `@domain` entries, that get the admin or teacher role |
+| `SCHOOL_TIMEZONE`                          | Decides which day a session is on (default `Asia/Taipei`)                        |
 
 Teachers can record attendance only if their staff record has the email they sign in with.
 

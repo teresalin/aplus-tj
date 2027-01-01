@@ -1,4 +1,4 @@
-import { startOfUtcDay } from "@/lib/dates";
+import { schoolDay, startOfUtcDay } from "@/lib/dates";
 import type { SessionStudent } from "./types";
 
 interface RosterStudent {
@@ -25,10 +25,9 @@ export function isEnrolledAt(
   { startDate, endDate }: EnrollmentPeriod,
   sessionStart: Date,
 ): boolean {
-  return (
-    startDate <= sessionStart &&
-    (!endDate || endDate >= startOfUtcDay(sessionStart))
-  );
+  const day = schoolDay(sessionStart);
+  // Older rows can start at a time of day.
+  return startOfUtcDay(startDate) <= day && (!endDate || endDate >= day);
 }
 
 /**

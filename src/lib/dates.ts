@@ -1,7 +1,12 @@
 import dayjs, { type Dayjs } from "dayjs";
+import timezone from "dayjs/plugin/timezone";
 import utc from "dayjs/plugin/utc";
 
 dayjs.extend(utc);
+dayjs.extend(timezone);
+
+/** Decides which day a session is on. Server only: browsers don't get the variable. */
+const SCHOOL_TIMEZONE = process.env.SCHOOL_TIMEZONE || "Asia/Taipei";
 
 type DateValue = Date | string | null | undefined;
 
@@ -43,6 +48,17 @@ export function dateToTimeOfDay(date: Date): string {
   return date.toISOString().slice(11, 19);
 }
 
-export function startOfUtcDay(date: Date = new Date()): Date {
+/** Drops the time of day from a stored date-only value. For a moment in time, use `schoolDay`. */
+export function startOfUtcDay(date: Date): Date {
   return dayjs.utc(date).startOf("day").toDate();
+}
+
+/** The school's calendar day at a moment, as a date-only value. Defaults to today. */
+export function schoolDay(moment: Date = new Date()): Date {
+  return new Date(dayjs(moment).tz(SCHOOL_TIMEZONE).format("YYYY-MM-DD"));
+}
+
+/** The moment a date-only value's day starts at the school. */
+export function startOfSchoolDay(day: Date): Date {
+  return dayjs.tz(formatDate(day), SCHOOL_TIMEZONE).toDate();
 }

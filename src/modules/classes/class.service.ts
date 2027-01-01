@@ -1,7 +1,7 @@
 import "server-only";
 import type { Schedule as ScheduleRecord } from "@prisma/client";
 import prisma from "@/lib/prisma";
-import { dateToTimeOfDay, startOfUtcDay, timeOfDayToDate } from "@/lib/dates";
+import { dateToTimeOfDay, schoolDay, timeOfDayToDate } from "@/lib/dates";
 import { NotFoundError } from "@/lib/errors/custom-errors";
 import { rethrowUniqueViolation } from "@/lib/errors/prisma-errors";
 import type { Schedule } from "@/modules/schedules";
@@ -42,7 +42,7 @@ export class ClassService {
   async getAll(): Promise<ClassListItem[]> {
     const classes = await prisma.class.findMany({
       where: { active: true },
-      include: classListInclude(startOfUtcDay()),
+      include: classListInclude(schoolDay()),
       orderBy: { name: "asc" },
     });
     return classes.map(withScheduleTimes);
@@ -60,7 +60,7 @@ export class ClassService {
   async getById(id: string): Promise<ClassDetail | null> {
     const record = await prisma.class.findFirst({
       where: { id, active: true },
-      include: classDetailInclude(startOfUtcDay()),
+      include: classDetailInclude(schoolDay()),
     });
     return record ? withScheduleTimes(record) : null;
   }
@@ -75,7 +75,7 @@ export class ClassService {
           capacity: data.capacity,
           schedules: { create: toScheduleRows(data.schedules) },
         },
-        include: classListInclude(startOfUtcDay()),
+        include: classListInclude(schoolDay()),
       });
       return withScheduleTimes(record);
     } catch (error) {
@@ -120,7 +120,7 @@ export class ClassService {
               create: toScheduleRows(data.schedules),
             },
           },
-          include: classListInclude(startOfUtcDay()),
+          include: classListInclude(schoolDay()),
         });
       });
       return withScheduleTimes(record);
