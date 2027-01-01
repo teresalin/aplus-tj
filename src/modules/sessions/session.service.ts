@@ -57,10 +57,13 @@ export class SessionService {
                 endDate: true,
                 student: studentSelect,
               },
+              orderBy: { student: { person: { name: "asc" } } },
             },
           },
         },
-        teacher: { select: { id: true, person: { select: { name: true } } } },
+        teacher: {
+          select: { id: true, person: { select: { name: true, email: true } } },
+        },
         attendances: { select: { student: studentSelect } },
         timeChanges: {
           select: timeChangeSelect,
@@ -70,7 +73,7 @@ export class SessionService {
     });
     if (!session) return null;
 
-    const { present, absent } = splitRosterByAttendance(
+    const { present, absent, enrolled } = splitRosterByAttendance(
       session.startTime,
       session.class.classStudents,
       session.attendances.map((attendance) => attendance.student),
@@ -83,9 +86,11 @@ export class SessionService {
       status: session.status,
       cancellationReason: session.cancellationReason,
       class: { id: session.class.id, name: session.class.name },
-      teacher: { id: session.teacher.id, name: session.teacher.person.name },
+      teacher: { id: session.teacher.id, ...session.teacher.person },
+      started: session.startTime <= new Date(),
       present,
       absent: session.status === "Cancelled" ? [] : absent,
+      enrolled,
       timeChanges: session.timeChanges,
     };
   }

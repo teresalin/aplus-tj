@@ -44,8 +44,12 @@ export interface SessionDetail {
   status: SessionStatus;
   cancellationReason: string | null;
   class: { id: string; name: string };
-  teacher: { id: string; name: string };
+  teacher: { id: string; name: string; email: string | null };
+  /** Whether its start time has passed; until then, attendance isn't taken. */
+  started: boolean;
   present: SessionStudent[];
   absent: SessionStudent[];
+  /** Everyone enrolled on the session's date, present or not. */
+  enrolled: SessionStudent[];
   timeChanges: SessionTimeChangeItem[];
 }

@@ -9,7 +9,7 @@ A small tutoring school juggles a lot of moving parts: which students are in whi
 A Plus keeps that information in one database behind a staff-only web interface:
 
 - **Owners/administrators** manage people, classes, schedules, and assignments.
-- **Teachers** can look everything up without being able to change it.
+- **Teachers** can look everything up and record attendance for the sessions they teach, but change nothing else.
 - Anyone else who signs in is turned away.
 
 ## Key features
@@ -18,14 +18,14 @@ A Plus keeps that information in one database behind a staff-only web interface:
 - **Student, parent, and staff directories**: searchable, sortable tables with CSV export; student and staff profiles with school, enrollment, and contact details (email and phone are clickable).
 - **Enrollment**: enroll a student in a class from the student page, unenroll them with a last day that stays on record, and correct dates. A full class or a repeated enrollment is refused.
 - **Class sessions**: schedule individual class meetings, reschedule or delete them, and filter by the last 7 days, this month, or year to date.
-- **Attendance**: a weekly grid per class showing who was present or absent at each session, with week-by-week navigation; each session also has a page listing who attended and who was absent.
+- **Attendance**: a weekly grid per class showing who was present or absent at each session, with week-by-week navigation; each session also has a page listing who attended and who was absent, where an admin or the session's teacher records it once the session starts.
 - **Assignments**: create, edit, and delete homework for a class, and switch between all, upcoming, and past-due assignments.
 - **Settings**: add grade levels and staff roles.
 - **Secure staff access**: staff sign in with their Google account; access and edit rights come from each person's role.
 
 **Still in progress:**
 
-- Billing pages are placeholders, and attendance can be viewed but not recorded yet.
+- Billing pages are placeholders.
 
 There is no public demo deployment or screenshots in the repository yet.
 
@@ -117,7 +117,7 @@ Fill in `.env` (both Next.js and the Prisma CLI read it):
 | `DATABASE_URL`                             | PostgreSQL connection string                                                     |
 | `NEXTAUTH_URL`, `NEXTAUTH_SECRET`          | NextAuth base URL and signing secret (`openssl rand -base64 32`)                 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth credentials                                                         |
-| `AUTH_ADMIN_EMAILS`, `AUTH_TEACHER_EMAILS` | Comma-separated emails, or `@domain` entries, that get the admin or teacher role |
+| `AUTH_ADMIN_EMAILS`, `AUTH_TEACHER_EMAILS` | Comma-separated emails, or `@domain` entries, that get the admin or teacher role. A teacher records attendance only if their staff record has the email they sign in with |
 
 Start a database (or point `DATABASE_URL` at an existing one), then apply the migrations:
 
@@ -164,6 +164,5 @@ While neither reviewer has reviewed all of it, up to the latest commit, it waits
 ## Future improvements
 
 - **Billing:** tuition records and payments. The database tables exist; the UI is still a placeholder.
-- **Attendance:** recording who attended a session. The app only shows attendance that is already in the database.
 - **Upgrade** to Next.js 16 and ESLint 9. Next.js 15 gets security fixes only [until January 31, 2027](https://nextjs.org/support-policy).
 - **End-to-end tests** (for example Playwright) for the main create/edit flows, plus screenshots or a demo deployment.

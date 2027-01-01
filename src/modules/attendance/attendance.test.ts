@@ -71,6 +71,21 @@ describe("buildAttendanceRows", () => {
     ]);
   });
 
+  it("shows sessions that haven't started as not taken, unless recorded", () => {
+    const attendance = (now: string) =>
+      buildAttendanceRows([alice, bob], sessions, new Date(now)).map(
+        (row) => row.attendance,
+      );
+    expect(attendance("2026-09-28T09:00:00.000Z")).toEqual([
+      { "2026-09-28": "Present", "2026-09-30": "Not taken" },
+      { "2026-09-28": "Not taken", "2026-09-30": "Not taken" },
+    ]);
+    expect(attendance("2026-09-30T10:00:00.000Z")[1]).toEqual({
+      "2026-09-28": "Absent",
+      "2026-09-30": "Absent",
+    });
+  });
+
   it("leaves sessions outside a student's enrollment blank", () => {
     const [joined, left] = buildAttendanceRows(
       [

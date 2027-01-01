@@ -1,6 +1,6 @@
 import type { ClassOption } from "@/modules/classes";
 
-export type AttendanceStatus = "Present" | "Absent";
+export type AttendanceStatus = "Present" | "Absent" | "Not taken";
 
 export interface AttendanceRow {
   /** Student id */

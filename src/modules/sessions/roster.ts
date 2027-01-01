@@ -34,22 +34,28 @@ export function isEnrolledAt(
 /**
  * Splits a class roster for one session: students with an attendance record
  * are present; students enrolled on the session's date without one are absent.
+ * `enrolled` lists everyone enrolled on that date once, whichever they are.
  */
 export function splitRosterByAttendance(
   sessionStart: Date,
   enrollments: Enrollment[],
   attendees: RosterStudent[],
-): { present: SessionStudent[]; absent: SessionStudent[] } {
+): {
+  present: SessionStudent[];
+  absent: SessionStudent[];
+  enrolled: SessionStudent[];
+} {
   const present = attendees.map(toSessionStudent);
   const presentIds = new Set(present.map((student) => student.id));
 
-  const absent = enrollments
-    .filter(
-      (enrollment) =>
-        isEnrolledAt(enrollment, sessionStart) &&
-        !presentIds.has(enrollment.student.id),
-    )
-    .map((enrollment) => toSessionStudent(enrollment.student));
+  const enrolled = Array.from(
+    new Map(
+      enrollments
+        .filter((enrollment) => isEnrolledAt(enrollment, sessionStart))
+        .map(({ student }) => [student.id, toSessionStudent(student)]),
+    ).values(),
+  );
+  const absent = enrolled.filter((student) => !presentIds.has(student.id));
 
-  return { present, absent };
+  return { present, absent, enrolled };
 }

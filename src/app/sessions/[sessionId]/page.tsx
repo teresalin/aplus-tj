@@ -11,6 +11,8 @@ import StatusChip from "@/components/StatusChip";
 import LocalDateTime from "@/components/LocalDateTime";
 import { requirePageAccess } from "@/lib/authz";
 import { isUuid } from "@/lib/ids";
+import { canRecordAttendance } from "@/modules/attendance";
+import RecordAttendanceButton from "@/modules/attendance/components/RecordAttendanceButton";
 import StudentChips from "@/modules/sessions/components/StudentChips";
 import { sessionService } from "@/modules/sessions/session.service";
 
@@ -21,12 +23,22 @@ export default async function SessionPage({
 }: {
   params: Promise<{ sessionId: string }>;
 }) {
-  await requirePageAccess();
+  const { user } = await requirePageAccess();
   const { sessionId } = await params;
   if (!isUuid(sessionId)) notFound();
 
   const details = await sessionService.getDetail(sessionId);
   if (!details) notFound();
+
+  const scheduled = details.status === "Scheduled";
+  const withoutRecord =
+    scheduled && !details.started ? "Not yet taken" : "Absent";
+  const canRecord =
+    scheduled &&
+    details.started &&
+    details.enrolled.length > 0 &&
+    canRecordAttendance(user, details.teacher.email);
+  const presentIds = new Set(details.present.map((student) => student.id));
 
   return (
     <>
@@ -55,12 +67,25 @@ export default async function SessionPage({
               : "."}
           </Alert>
         )}
-        <Section title="Details">
+        <Section
+          title="Details"
+          action={
+            canRecord && (
+              <RecordAttendanceButton
+                sessionId={details.id}
+                roster={details.enrolled.map((student) => ({
+                  ...student,
+                  present: presentIds.has(student.id),
+                }))}
+              />
+            )
+          }
+        >
           <DetailList
             items={[
               { label: "Teacher", value: details.teacher.name },
               { label: "Attended", value: String(details.present.length) },
-              { label: "Absent", value: String(details.absent.length) },
+              { label: withoutRecord, value: String(details.absent.length) },
             ]}
           />
         </Section>
@@ -74,7 +99,7 @@ export default async function SessionPage({
           <Section title="Attended">
             <StudentChips students={details.present} />
           </Section>
-          <Section title="Absent">
+          <Section title={withoutRecord}>
             <StudentChips students={details.absent} variant="outlined" />
           </Section>
         </Box>
