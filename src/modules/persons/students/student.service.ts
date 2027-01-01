@@ -1,25 +1,41 @@
 import "server-only";
 import prisma from "@/lib/prisma";
-import { enrollmentInclude, studentIncludes } from "./types";
+import { startOfUtcDay } from "@/lib/dates";
+import {
+  enrollmentInclude,
+  openEnrollmentCount,
+  openEnrollmentWhere,
+  studentIncludes,
+} from "./types";
 import type { CreateStudentDTO, UpdateStudentDTO } from "./schema";
 
 export class StudentService {
   async getById(id: string) {
     return await prisma.student.findUnique({
       where: { id },
-      include: studentIncludes.full,
+      include: {
+        ...studentIncludes.full,
+        _count: openEnrollmentCount(startOfUtcDay()),
+      },
     });
   }
 
   async getAll() {
     return await prisma.student.findMany({
-      include: studentIncludes.summary,
+      include: {
+        ...studentIncludes.summary,
+        _count: openEnrollmentCount(startOfUtcDay()),
+      },
       orderBy: { person: { name: "asc" } },
     });
   }
 
-  async countActive() {
-    return await prisma.student.count({ where: { person: { active: true } } });
+  async countEnrolled() {
+    return await prisma.student.count({
+      where: {
+        classStudents: { some: openEnrollmentWhere(startOfUtcDay()) },
+      },
+    });
   }
 
   /** All of a student's class enrollments, most recent first. */

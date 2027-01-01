@@ -19,7 +19,6 @@ export const parentIncludes = {
         email: true,
         phone: true,
         dateOfBirth: true,
-        active: true,
         createdAt: true,
       },
     },

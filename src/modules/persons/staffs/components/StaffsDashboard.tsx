@@ -9,7 +9,7 @@ import BaseDataGrid from "@/components/DataGrid";
 import PageHeader from "@/components/layout/PageHeader";
 import FormDialog from "@/components/FormDialog";
 import { useApiMutation } from "@/hooks/use-api-mutation";
-import type { StaffSummary } from "@/modules/persons/staffs";
+import { staffStatus, type StaffSummary } from "@/modules/persons/staffs";
 import type { Role } from "@/modules/roles";
 import PersonsTabs from "../../PersonsTabs";
 import {
@@ -23,7 +23,7 @@ import StaffFormFields, {
   type StaffFormValues,
 } from "./StaffFormFields";
 
-const columns = personColumns<StaffSummary>();
+const columns = personColumns<StaffSummary>(staffStatus);
 
 export default function StaffsDashboard({
   staffs,

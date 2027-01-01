@@ -10,7 +10,7 @@ import Typography from "@mui/material/Typography";
 
 import FormSection, { fullRowSx } from "@/components/FormSection";
 import type { ClassOption } from "@/modules/classes";
-import type { StaffOption } from "@/modules/persons/staffs";
+import { selectableTeachers, type StaffOption } from "@/modules/persons/staffs";
 import { SESSION_STATUSES, type Session } from "@/modules/sessions";
 
 export interface SessionFormValues {
@@ -153,7 +153,7 @@ const SessionFormFields = ({
               <em>Class&apos;s teacher</em>
             </MenuItem>
           )}
-          {teachers.map((teacher) => (
+          {selectableTeachers(teachers, teacherId).map((teacher) => (
             <MenuItem key={teacher.id} value={teacher.id}>
               {teacher.name}
             </MenuItem>

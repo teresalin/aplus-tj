@@ -6,8 +6,10 @@ import { alpha } from "@mui/material/styles";
 type Tone = "success" | "warning" | "error" | "info";
 
 const toneByStatus = {
-  Active: "success",
-  Inactive: "error",
+  Enrolled: "success",
+  "Not enrolled": "info",
+  Employed: "success",
+  Left: "error",
   Present: "success",
   Absent: "error",
   "Not taken": "info",
@@ -15,12 +17,10 @@ const toneByStatus = {
   Cancelled: "warning",
 } as const satisfies Record<string, Tone>;
 
+export type Status = keyof typeof toneByStatus;
+
 /** A status word on a tint of its colour. */
-export default function StatusChip({
-  status,
-}: {
-  status: keyof typeof toneByStatus;
-}) {
+export default function StatusChip({ status }: { status: Status }) {
   const tone = toneByStatus[status];
   return (
     <Chip
