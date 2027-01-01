@@ -18,9 +18,13 @@ const GH = `#!/bin/sh
 case "$*" in
   *pulls?state=open*) cat "$(dirname "$0")/branches" ;;
   *base=behind*) echo abc123 ;;
-  *base=current*) ;;
+  *base=current* | *base=untested*) ;;
   *base=conflict*) echo "gh: Merge conflict (HTTP 409)" >&2; exit 1 ;;
   *base=broken*) echo "gh: Server Error (HTTP 502)" >&2; exit 1 ;;
+  *base=refused*) echo "gh: refusing to update workflow (HTTP 409)" >&2; exit 1 ;;
+  */commits/sha-untested/*) echo 0 ;;
+  */commits/sha-*) echo 1 ;;
+  "workflow run ci.yml --ref behind-no-ci") exit 1 ;;
   "workflow run ci.yml --ref "*) echo "CI for $5" ;;
   *) echo "unexpected: $*" >&2; exit 1 ;;
 esac
@@ -30,7 +34,10 @@ function update(...branches) {
   const dir = mkdtempSync(join(tmpdir(), "update-prs-"));
   try {
     writeFileSync(join(dir, "gh"), GH, { mode: 0o755 });
-    writeFileSync(join(dir, "branches"), branches.join("\n"));
+    writeFileSync(
+      join(dir, "branches"),
+      branches.map((name) => `sha-${name} ${name}`).join("\n"),
+    );
     writeFileSync(join(dir, "step.sh"), step);
     const run = spawnSync("bash", ["-e", join(dir, "step.sh")], {
       encoding: "utf8",
@@ -60,10 +67,18 @@ it("warns about a conflict without failing, and goes on", () => {
   expect(output).toContain("CI for behind");
 });
 
-it("fails when a request fails, after trying the others", () => {
-  const { status, output } = update("broken", "behind");
-  expect(status).toBe(1);
-  expect(output).toContain("CI for behind");
+it.each(["broken", "refused", "behind-no-ci"])(
+  "fails when a request fails, after trying the others: %s",
+  (branch) => {
+    const { status, output } = update(branch, "behind");
+    expect(status).toBe(1);
+    expect(output).not.toContain("::warning::");
+    expect(output).toContain("CI for behind");
+  },
+);
+
+it("starts CI that an earlier run failed to start", () => {
+  expect(update("untested").output).toContain("CI for untested");
 });
 
 it("does nothing without open pull requests", () => {
