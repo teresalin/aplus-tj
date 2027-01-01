@@ -35,7 +35,9 @@ jobs:
                 echo "$branch now has main."
               else
                 # An earlier run may have updated it but failed to start CI.
-                runs=$(gh api "repos/$GH_REPO/commits/$sha/check-runs?check_name=checks" --jq '.total_count')
+                # merge-approved.yml can leave a skipped run with the same name.
+                runs=$(gh api "repos/$GH_REPO/commits/$sha/check-runs?check_name=checks" --jq '[.check_runs[] | select(.conclusion != "skipped")] | length') ||
+                  { echo "::error::Couldn't read the checks of $branch."; failed=1; continue; }
                 [ "$runs" = 0 ] || { echo "$branch is up to date."; continue; }
               fi
               # A push with GITHUB_TOKEN doesn't start CI by itself.

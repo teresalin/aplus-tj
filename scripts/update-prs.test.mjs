@@ -18,11 +18,13 @@ const GH = `#!/bin/sh
 case "$*" in
   *pulls?state=open*) cat "$(dirname "$0")/branches" ;;
   *base=behind*) echo abc123 ;;
-  *base=current* | *base=untested*) ;;
+  *base=current* | *base=untested* | *base=skipped* | *base=unreadable*) ;;
   *base=conflict*) echo "gh: Merge conflict (HTTP 409)" >&2; exit 1 ;;
   *base=broken*) echo "gh: Server Error (HTTP 502)" >&2; exit 1 ;;
   *base=refused*) echo "gh: refusing to update workflow (HTTP 409)" >&2; exit 1 ;;
   */commits/sha-untested/*) echo 0 ;;
+  */commits/sha-unreadable/*) exit 1 ;;
+  */commits/sha-skipped/*) echo '{"check_runs":[{"conclusion":"skipped"}]}' | jq "$4" ;;
   */commits/sha-*) echo 1 ;;
   "workflow run ci.yml --ref behind-no-ci") exit 1 ;;
   "workflow run ci.yml --ref "*) echo "CI for $5" ;;
@@ -67,7 +69,7 @@ it("warns about a conflict without failing, and goes on", () => {
   expect(output).toContain("CI for behind");
 });
 
-it.each(["broken", "refused", "behind-no-ci"])(
+it.each(["broken", "refused", "behind-no-ci", "unreadable"])(
   "fails when a request fails, after trying the others: %s",
   (branch) => {
     const { status, output } = update(branch, "behind");
@@ -80,6 +82,14 @@ it.each(["broken", "refused", "behind-no-ci"])(
 it("starts CI that an earlier run failed to start", () => {
   expect(update("untested").output).toContain("CI for untested");
 });
+
+// Needs jq, which GitHub's runners have.
+it.skipIf(spawnSync("jq", ["--version"]).error)(
+  "doesn't count a skipped run as CI",
+  () => {
+    expect(update("skipped").output).toContain("CI for skipped");
+  },
+);
 
 it("does nothing without open pull requests", () => {
   expect(update()).toEqual({ status: 0, output: "" });
