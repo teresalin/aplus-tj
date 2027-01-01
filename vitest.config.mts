@@ -11,7 +11,7 @@ export default defineConfig({
       ),
     },
   },
-  esbuild: { jsx: "automatic" },
+  oxc: { jsx: { runtime: "automatic" } },
   test: {
     // Node can't load these packages' extensionless imports by itself.
     server: { deps: { inline: [/@mui/, /[\\/]next[\\/]/] } },
