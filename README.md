@@ -15,7 +15,7 @@ A Plus keeps that information in one database behind a staff-only web interface:
 ## Key features
 
 - **Class management**: create classes with a teacher, grade level, capacity, and weekly timetable, and see at a glance how full each class is.
-- **Student, parent, and staff directories**: searchable, sortable tables with CSV export; student and staff profiles with school, enrollment, and contact details (email and phone are clickable).
+- **Student, parent, and staff directories**: searchable, sortable tables with CSV export; student, parent and staff profiles with school, enrollment, and contact details (email and phone are clickable).
 - **Enrollment**: enroll a student in a class from the student page, unenroll them with a last day that stays on record, and correct dates. A full class or a repeated enrollment is refused.
 - **Class sessions**: schedule individual class meetings, reschedule or delete them, and filter by the last 7 days, this month, or year to date.
 - **Attendance**: a weekly grid per class showing who was present or absent at each session, with week-by-week navigation; each session also has a page listing who attended and who was absent, where an admin or the session's teacher records it once the session starts.

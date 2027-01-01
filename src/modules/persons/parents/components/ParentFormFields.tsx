@@ -8,7 +8,8 @@ import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 
 import FormSection, { fullRowSx } from "@/components/FormSection";
-import { fromPickerDate } from "@/lib/dates";
+import { fromPickerDate, toPickerDate } from "@/lib/dates";
+import type { Parent } from "@/modules/persons/parents";
 
 export interface ParentFormValues {
   name: string;
@@ -30,7 +31,19 @@ export const emptyParentFormValues: ParentFormValues = {
   phone: "",
 };
 
-/** Request body for creating a parent. */
+export function toParentFormValues({ person }: Parent): ParentFormValues {
+  return {
+    name: person.name,
+    preferredName: person.preferredName ?? "",
+    gender: person.gender ?? "",
+    dateOfBirth: toPickerDate(person.dateOfBirth),
+    notes: person.notes ?? "",
+    email: person.email ?? "",
+    phone: person.phone ?? "",
+  };
+}
+
+/** Request body for creating or updating a parent. */
 export function toParentPayload(values: ParentFormValues) {
   return { ...values, dateOfBirth: fromPickerDate(values.dateOfBirth) };
 }

@@ -26,7 +26,8 @@ export function PersonHeader({
   action,
 }: {
   person: Pick<Person, "name" | "gender" | "email" | "phone" | "dateOfBirth">;
-  status: Status;
+  /** Left out for parents, who have none. */
+  status?: Status;
   subtitle?: ReactNode;
   action?: ReactNode;
 }) {
@@ -56,7 +57,7 @@ export function PersonHeader({
             <Typography variant="h1" sx={{ fontSize: "1.5rem" }}>
               {person.name}
             </Typography>
-            <StatusChip status={status} />
+            {status && <StatusChip status={status} />}
           </Stack>
           {subtitle && (
             <Typography color="text.secondary">{subtitle}</Typography>

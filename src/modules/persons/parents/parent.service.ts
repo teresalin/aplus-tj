@@ -1,9 +1,16 @@
 import "server-only";
 import prisma from "@/lib/prisma";
 import { parentIncludes } from "./types";
-import type { CreateParentDTO } from "./schema";
+import type { CreateParentDTO, UpdateParentDTO } from "./schema";
 
 export class ParentService {
+  async getById(id: string) {
+    return await prisma.parent.findUnique({
+      where: { id },
+      include: parentIncludes.full,
+    });
+  }
+
   async getAll() {
     return await prisma.parent.findMany({
       include: parentIncludes.summary,
@@ -27,6 +34,15 @@ export class ParentService {
           },
         },
       },
+      include: parentIncludes.full,
+    });
+  }
+
+  /** Fields left out of `data` stay unchanged. */
+  async update(id: string, data: UpdateParentDTO) {
+    return await prisma.parent.update({
+      where: { id },
+      data: { person: { update: data } },
       include: parentIncludes.full,
     });
   }
