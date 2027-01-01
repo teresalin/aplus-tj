@@ -99,7 +99,7 @@ prisma/                Database schema and migrations
 
 ### Prerequisites
 
-- Node.js 20.19 or newer, and npm
+- Node.js 20.19 or newer in the 20.x line, or 22.12 and newer, and npm
 - PostgreSQL (the included Docker Compose file can run PostgreSQL 15 for you)
 - A Google OAuth client for sign-in ([Google Cloud Console](https://console.cloud.google.com/apis/credentials)) with the redirect URI `http://localhost:3000/api/auth/callback/google`
 
