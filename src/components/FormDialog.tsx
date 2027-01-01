@@ -26,6 +26,14 @@ interface FormDialogProps<V> {
 }
 
 /**
+ * The dialog left open once `finished` is done. A request can finish after its
+ * dialog was cancelled and another one opened, which then stays open.
+ */
+export function closeIfCurrent<T>(current: T | null, finished: T | null) {
+  return current === finished ? null : current;
+}
+
+/**
  * A dialog wrapping a form with Cancel/Save actions. The form's state lives
  * inside the dialog content, which MUI unmounts while the dialog is closed, so
  * every opening starts fresh from `initialValues` and no reset logic is needed.

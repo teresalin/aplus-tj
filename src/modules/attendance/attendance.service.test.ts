@@ -67,6 +67,7 @@ afterEach(() => vi.useRealTimers());
 describe("AttendanceService.record", () => {
   it("locks first, then adds and removes only what was asked", async () => {
     await record({ alice: false, bob: true });
+    expect(tx.$queryRaw.mock.calls[0][0].join()).toContain("FOR UPDATE");
     expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
       tx.session.findFirst.mock.invocationCallOrder[0],
     );
@@ -142,5 +143,13 @@ describe("RecordAttendanceSchema", () => {
     expect(valid([])).toBe(false);
     expect(valid([student, { ...student, present: false }])).toBe(false);
     expect(valid([{ studentId: student.studentId }])).toBe(false);
+  });
+
+  it("treats an uppercase id as the same student", () => {
+    const upper = { ...student, studentId: student.studentId.toUpperCase() };
+    expect(RecordAttendanceSchema.parse({ students: [upper] })).toEqual({
+      students: [student],
+    });
+    expect(valid([student, upper])).toBe(false);
   });
 });

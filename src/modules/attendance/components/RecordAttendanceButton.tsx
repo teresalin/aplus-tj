@@ -8,7 +8,7 @@ import FormGroup from "@mui/material/FormGroup";
 import Typography from "@mui/material/Typography";
 import { useState } from "react";
 
-import FormDialog from "@/components/FormDialog";
+import FormDialog, { closeIfCurrent } from "@/components/FormDialog";
 import { useApiMutation } from "@/hooks/use-api-mutation";
 
 export interface RosterEntry {
@@ -78,7 +78,8 @@ export default function RecordAttendanceButton({
   roster: RosterEntry[];
 }) {
   const mutate = useApiMutation();
-  const [open, setOpen] = useState(false);
+  // A new object for each opening, so a slow save closes only its own.
+  const [opening, setOpening] = useState<object | null>(null);
 
   const handleSave = async (marks: Marks) => {
     const saved = await mutate({
@@ -92,20 +93,20 @@ export default function RecordAttendanceButton({
       },
       successMessage: "Attendance saved successfully",
     });
-    if (saved) setOpen(false);
+    if (saved) setOpening((current) => closeIfCurrent(current, opening));
   };
 
   return (
     <>
-      <Button variant="contained" onClick={() => setOpen(true)}>
+      <Button variant="contained" onClick={() => setOpening({})}>
         Record attendance
       </Button>
       <FormDialog<Marks>
-        open={open}
+        open={opening !== null}
         title="Record attendance"
         initialValues={{}}
         canSubmit={(marks) => changedMarks(roster, marks).length > 0}
-        onClose={() => setOpen(false)}
+        onClose={() => setOpening(null)}
         onSubmit={handleSave}
       >
         {(marks, setMarks) => (

@@ -6,7 +6,9 @@ import { z } from "zod";
  */
 export const RecordAttendanceSchema = z.object({
   students: z
-    .array(z.object({ studentId: z.uuid(), present: z.boolean() }))
+    .array(
+      z.object({ studentId: z.uuid().toLowerCase(), present: z.boolean() }),
+    )
     .min(1)
     .refine(
       (students) =>

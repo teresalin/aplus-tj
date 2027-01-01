@@ -5,6 +5,7 @@ import type { Session } from "next-auth";
 import { HttpError, NotFoundError } from "@/lib/errors/custom-errors";
 import prisma from "@/lib/prisma";
 import { activeEnrollmentWhere } from "@/modules/classes";
+import { lockSession } from "@/modules/sessions/lock";
 import { isEnrolledAt } from "@/modules/sessions/roster";
 import { canRecordAttendance } from "./permissions";
 import { buildAttendanceRows } from "./rows";
@@ -77,11 +78,7 @@ export class AttendanceService {
     user: Session["user"],
   ): Promise<void> {
     await prisma.$transaction(async (tx) => {
-      // Locks the session, so its time and status can't change meanwhile, and
-      // its class, which enrollment changes lock too.
-      await tx.$queryRaw`
-        SELECT s.id FROM session s JOIN class c ON c.id = s.class_id
-        WHERE s.id = ${sessionId}::uuid FOR UPDATE`;
+      await lockSession(tx, sessionId);
       const session = await tx.session.findFirst({
         where: { id: sessionId, class: { active: true } },
         select: {
