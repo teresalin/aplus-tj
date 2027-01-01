@@ -22,7 +22,7 @@ import ParentFormFields, {
   type ParentFormValues,
 } from "./ParentFormFields";
 
-const columns = personColumns<ParentSummary>();
+const columns = personColumns<ParentSummary>("/persons/parents");
 
 export default function ParentsDashboard({
   parents,

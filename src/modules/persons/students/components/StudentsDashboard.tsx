@@ -23,7 +23,10 @@ import StudentFormFields, {
   type StudentFormValues,
 } from "./StudentFormFields";
 
-const columns = personColumns<StudentSummary>(studentStatus);
+const columns = personColumns<StudentSummary>(
+  "/persons/students",
+  studentStatus,
+);
 
 export default function StudentsDashboard({
   students,

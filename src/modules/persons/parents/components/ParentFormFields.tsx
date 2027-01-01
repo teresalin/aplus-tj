@@ -43,9 +43,22 @@ export function toParentFormValues({ person }: Parent): ParentFormValues {
   };
 }
 
-/** Request body for creating or updating a parent. */
+/** Request body for creating a parent. */
 export function toParentPayload(values: ParentFormValues) {
   return { ...values, dateOfBirth: fromPickerDate(values.dateOfBirth) };
+}
+
+/** Request body for an update: only what changed, so it can't undo someone else's edit. */
+export function toParentChanges(
+  parent: Parent,
+  values: ParentFormValues,
+): Partial<ReturnType<typeof toParentPayload>> {
+  const before = toParentPayload(toParentFormValues(parent));
+  return Object.fromEntries(
+    Object.entries(toParentPayload(values)).filter(
+      ([field, value]) => value !== before[field as keyof typeof before],
+    ),
+  );
 }
 
 export interface IParentFormFieldsProps {

@@ -31,6 +31,9 @@ async function patch(body: unknown, parentId = id) {
   return { status: response.status, body: await response.json() };
 }
 
+const daysFromNow = (days: number) =>
+  new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
 const prismaError = (code: string, meta?: Record<string, unknown>) =>
   new Prisma.PrismaClientKnownRequestError("database error", {
     code,
@@ -66,7 +69,8 @@ describe("PATCH /api/persons/parents/:parentId", () => {
   it.each([
     ["a blank email", { email: "" }],
     ["a blank name", { name: " " }],
-    ["a birth date in the future", { dateOfBirth: "2999-01-01" }],
+    ["a birth date in the future", { dateOfBirth: daysFromNow(2) }],
+    ["a birth date with a time", { dateOfBirth: "2000-01-01T00:00:00+08:00" }],
   ])("rejects %s", async (_name, body) => {
     expect((await patch(body)).status).toBe(400);
     expect(update).not.toHaveBeenCalled();

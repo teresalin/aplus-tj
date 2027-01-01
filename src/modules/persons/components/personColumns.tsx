@@ -1,4 +1,6 @@
 import type { Person } from "@prisma/client";
+import Link from "@mui/material/Link";
+import NextLink from "next/link";
 import type { GridColDef, GridColumnVisibilityModel } from "@mui/x-data-grid";
 
 import StatusChip, { type Status } from "@/components/StatusChip";
@@ -11,8 +13,9 @@ export interface PersonRow {
   person: Pick<Person, "name" | "gender" | "phone" | "email" | "dateOfBirth">;
 }
 
-/** Grid columns for a person list, with a status column if the list has one. */
+/** Grid columns for the person list at `listPath`, with a status column if it has one. */
 export function personColumns<R extends PersonRow>(
+  listPath: string,
   statusOf?: (row: R) => Status,
 ): GridColDef<R>[] {
   const statusColumn: GridColDef<R, Status> | undefined = statusOf && {
@@ -32,6 +35,16 @@ export function personColumns<R extends PersonRow>(
       minWidth: 150,
       flex: 1,
       valueGetter: (_value, row) => row.person.name,
+      // Row clicks need a pointer; the link also works from the keyboard.
+      renderCell: ({ row, value }) => (
+        <Link
+          component={NextLink}
+          href={`${listPath}/${row.id}/details`}
+          onClick={(event) => event.stopPropagation()}
+        >
+          {value}
+        </Link>
+      ),
     },
     {
       field: "gender",
