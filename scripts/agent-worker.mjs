@@ -1,23 +1,18 @@
 // Decides what the unattended agent works on next, and remembers where it
 // stopped. It changes only its own files in .git/agent-worker, never GitHub.
+// Needs Node.js 22.13 for its built-in SQLite.
 //
 //   claim                             start or resume, prints JSON
 //   save <token> <stage> <note...>    checkpoint, keeps the claim alive
 //   release <token> [finished]        stop; "finished" forgets the issue
 //
+// Every claim that prints a token must be released, also an idle one.
+// Otherwise the next claims answer "busy" until it expires.
+//
 // The repo is public, so only text from people with access to it is printed.
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -39,25 +34,33 @@ export function dependencies(body) {
     /^## Dependencies\s*$([\s\S]*?)(?=^## |$(?![\s\S]))/m.exec(
       (body ?? "").replace(/\r/g, ""),
     )?.[1] ?? "";
-  return (section.match(/\b(?:After|Blocked by)\b[^.]*/g) ?? []).flatMap((s) =>
-    Array.from(s.matchAll(/#(\d+)/g), (m) => Number(m[1])),
+  return (
+    // Up to the end of the sentence, list item or paragraph.
+    (
+      section.match(/\b(?:After|Blocked by)\b(?:(?!\n\s*(?:[-*]|\n))[^.])*/g) ??
+      []
+    ).flatMap((s) => Array.from(s.matchAll(/#(\d+)/g), (m) => Number(m[1])))
   );
 }
 
 /**
  * Sorts the open issues into what can start, in order, and what has become
- * unblocked. `openBranches` are the branches of open pull requests.
+ * unblocked. `pulls` are the open pull requests.
  */
-export function plan(issues, openBranches) {
+export function plan(issues, pulls) {
+  // One pull request can cover several issues, so any mention counts. At worst,
+  // an issue waits until a pull request that only mentions its dependency is merged.
+  const inPull = (number) =>
+    pulls.some(
+      (pr) =>
+        pr.head.ref.startsWith(`claude/issue-${number}-`) ||
+        new RegExp(`#${number}\\b`).test(`${pr.title} ${pr.body ?? ""}`),
+    );
   const open = new Map(issues.map((i) => [i.number, i]));
   // Finished issues stay open for the owner, so a merged change counts as done.
   const met = (number) => {
     const issue = open.get(number);
-    return (
-      !issue ||
-      (has(issue, "status:review") &&
-        !openBranches.some((b) => b.startsWith(`claude/issue-${number}-`)))
-    );
+    return !issue || (has(issue, "status:review") && !inPull(number));
   };
   const rank = (issue) => {
     const at = PRIORITIES.findIndex((p) => has(issue, `priority:${p}`));
@@ -93,112 +96,112 @@ export function plan(issues, openBranches) {
 
 /** What the owner wrote since the agent's last comment. */
 export function ownerReplies(comments) {
-  const last = comments.findLastIndex(
-    (c) => trusted(c) && c.body.includes(AGENT_MARK),
-  );
-  return comments
-    .slice(last + 1)
-    .filter(trusted)
-    .map((c) => c.body);
+  const owner = comments.filter((c) => c.author_association === "OWNER");
+  const last = owner.findLastIndex((c) => c.body.includes(AGENT_MARK));
+  return owner.slice(last + 1).map((c) => c.body);
 }
 
-/** The worker's files. `now` is a parameter so that tests can move time. */
+/**
+ * Whether a journal can be continued. An interrupted claim may not have
+ * reached GitHub, so its issue can still be marked ready.
+ */
+export const canResume = (journal, issue) =>
+  has(issue, "status:in-progress") ||
+  (journal.stage === "start" && has(issue, "status:ready"));
+
+/** The claim and the journal. `now` is a parameter so that tests can move time. */
 export function store(dir, now = Date.now) {
   mkdirSync(dir, { recursive: true });
-  const journalFile = join(dir, "journal.json");
-  const read = (file) => JSON.parse(readFileSync(file, "utf8"));
-  const write = (file, value) => {
-    const temporary = `${file}.${randomUUID()}.tmp`;
-    writeFileSync(temporary, JSON.stringify(value, null, 2));
-    renameSync(temporary, file);
-  };
-  const leaseFile = (n) => join(dir, `lease-${n}.json`);
-  const newest = () =>
-    Math.max(
-      0,
-      ...readdirSync(dir).map((f) =>
-        Number(/^lease-(\d+)\.json$/.exec(f)?.[1] ?? 0),
-      ),
-    );
-  // A file that was just created may not have its content yet.
-  const lease = (n) => {
+  const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+
+  // Every step is one transaction that no other process can interrupt.
+  const transaction = (run) => {
+    const db = new DatabaseSync(join(dir, "state.db"));
     try {
-      return read(leaseFile(n));
-    } catch {
-      return { expires: now() + LEASE_MS };
+      db.exec("PRAGMA busy_timeout = 10000; BEGIN IMMEDIATE");
+      db.exec(
+        "CREATE TABLE IF NOT EXISTS worker (id INTEGER PRIMARY KEY CHECK (id = 1), token TEXT, expires INTEGER NOT NULL, journal TEXT)",
+      );
+      db.exec("INSERT OR IGNORE INTO worker (id, expires) VALUES (1, 0)");
+      const row = db.prepare("SELECT * FROM worker").get();
+      const state = { ...row, journal: JSON.parse(row.journal ?? "null") };
+      const result = run(state);
+      db.prepare("UPDATE worker SET token = ?, expires = ?, journal = ?").run(
+        state.token,
+        state.expires,
+        state.journal && JSON.stringify(state.journal),
+      );
+      db.exec("COMMIT");
+      return result;
+    } finally {
+      // Closing without a commit undoes everything.
+      db.close();
     }
   };
+  const owned = (token, run) =>
+    transaction((state) => {
+      if (state.token !== token || state.expires <= now()) {
+        throw new Error(
+          "Another worker took over. Stop without changing anything.",
+        );
+      }
+      return run(state);
+    });
   const log = (event) =>
     appendFileSync(
       join(dir, "log.jsonl"),
       `${JSON.stringify({ at: new Date(now()).toISOString(), ...event })}\n`,
     );
-  const own = (token) => {
-    const n = newest();
-    if (!n || lease(n).token !== token || lease(n).expires <= now()) {
-      throw new Error(
-        "Another worker took over. Stop without changing anything.",
-      );
-    }
-    return n;
-  };
-  const journal = () => (existsSync(journalFile) ? read(journalFile) : null);
 
   return {
-    journal,
-    log,
+    journal: () => transaction((state) => state.journal),
     /** A token, or null while another worker is alive. */
-    acquire() {
-      const n = newest();
-      if (n && lease(n).expires > now()) return null;
-      const token = randomUUID();
-      try {
-        // Only one process can create the next file, so only one gets it.
-        writeFileSync(
-          leaseFile(n + 1),
-          JSON.stringify({ token, expires: now() + LEASE_MS }),
-          { flag: "wx" },
-        );
-      } catch (error) {
-        if (error.code === "EEXIST") return null;
-        throw error;
-      }
-      if (n) rmSync(leaseFile(n), { force: true });
-      return token;
-    },
+    acquire: () =>
+      transaction((state) => {
+        if (state.expires > now()) return null;
+        state.token = randomUUID();
+        state.expires = now() + LEASE_MS;
+        return state.token;
+      }),
     start(token, issue) {
-      own(token);
-      write(journalFile, { issue, stage: "start", attempts: 1, notes: [] });
+      owned(token, (state) => {
+        state.journal = { issue, stage: "start", attempts: 1, notes: [] };
+      });
       log({ issue, stage: "start" });
     },
     /** Counts runs that ended without reaching a new stage. */
     resume(token) {
-      own(token);
-      const current = journal();
-      const next = { ...current, attempts: current.attempts + 1 };
-      write(journalFile, next);
-      log({ issue: next.issue, resumed: next.stage, attempts: next.attempts });
-      return next;
+      const journal = owned(token, (state) => {
+        state.journal.attempts += 1;
+        return state.journal;
+      });
+      const { issue, stage, attempts } = journal;
+      log({ issue, resumed: stage, attempts });
+      return journal;
     },
     save(token, stage, note) {
-      const n = own(token);
-      const current = journal();
-      if (!current) throw new Error("No issue was claimed.");
-      write(journalFile, {
-        ...current,
-        stage,
-        attempts: stage === current.stage ? current.attempts : 0,
-        notes: [...current.notes, { stage, note }].slice(-30),
+      const issue = owned(token, (state) => {
+        const { journal } = state;
+        if (!journal) throw new Error("No issue was claimed.");
+        if (stage !== journal.stage) journal.attempts = 0;
+        journal.stage = stage;
+        journal.notes = [...journal.notes, { stage, note }].slice(-30);
+        state.expires = now() + LEASE_MS;
+        return journal.issue;
       });
-      write(leaseFile(n), { token, expires: now() + LEASE_MS });
-      log({ issue: current.issue, stage, note });
+      log({ issue, stage, note });
     },
+    /** Gives up the issue, but not the claim. */
+    forget: (token) =>
+      owned(token, (state) => {
+        state.journal = null;
+      }),
     release(token, finished) {
-      const n = own(token);
-      if (finished) rmSync(journalFile, { force: true });
+      owned(token, (state) => {
+        if (finished) state.journal = null;
+        state.expires = 0;
+      });
       log({ released: true, finished });
-      // Kept but expired, so that the numbers never repeat.
-      write(leaseFile(n), { token, expires: 0 });
     },
   };
 }
@@ -219,9 +222,7 @@ function claim(files) {
     const issues = api("issues?state=open&per_page=100").filter(
       (i) => !i.pull_request,
     );
-    const branches = api("pulls?state=open&per_page=100").map(
-      (pr) => pr.head.ref,
-    );
+    const pulls = api("pulls?state=open&per_page=100");
     const commentsOf = (number) =>
       api(`issues/${number}/comments?per_page=100`).filter(trusted);
     const describe = (issue) => ({
@@ -231,7 +232,7 @@ function claim(files) {
       comments: commentsOf(issue.number).map((c) => c.body),
     });
 
-    const { ready, unblocked } = plan(issues, branches);
+    const { ready, unblocked } = plan(issues, pulls);
     const common = {
       token,
       unblocked: unblocked.map((i) => i.number),
@@ -251,7 +252,8 @@ function claim(files) {
         (i) => i.number === unfinished.issue && trusted(i),
       );
       // The owner closed it or set it aside, so it isn't ours to continue.
-      if (!issue || !has(issue, "status:in-progress")) {
+      if (!issue || !canResume(unfinished, issue)) {
+        files.forget(token);
         return { ...common, status: "withdrawn", journal: unfinished };
       }
       const journal = files.resume(token);

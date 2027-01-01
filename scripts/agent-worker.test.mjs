@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   AGENT_MARK,
+  canResume,
   dependencies,
   ownerReplies,
   plan,
@@ -21,6 +22,7 @@ const issue = (number, labels, overrides) => ({
 const needs = (text) => ({
   body: `## Dependencies\n\n${text}\n\n## Notes\n\nAfter #99.`,
 });
+const pull = (ref, body = null) => ({ head: { ref }, title: "", body });
 const numbers = (issues) => issues.map((i) => i.number);
 
 describe("dependencies", () => {
@@ -33,6 +35,13 @@ describe("dependencies", () => {
     ]);
     expect(dependencies("## Dependencies\r\n\r\nAfter #5.")).toEqual([5]);
     expect(dependencies(null)).toEqual([]);
+  });
+
+  it("stops at the next list item or paragraph", () => {
+    const list = (text) => dependencies(needs(text).body);
+    expect(list("- After #1\n- Needed for #2")).toEqual([1]);
+    expect(list("Blocked by #1\n\nNeeded for #2")).toEqual([1]);
+    expect(list("Blocked by #1 and\n#2.")).toEqual([1, 2]);
   });
 });
 
@@ -73,11 +82,19 @@ describe("plan", () => {
     expect(plan([issue(1, ["status:in-progress"]), waiting], []).ready).toEqual(
       [],
     );
-    expect(plan([inReview, waiting], ["claude/issue-1-x"]).ready).toEqual([]);
+    expect(plan([inReview, waiting], [pull("claude/issue-1-x")]).ready).toEqual(
+      [],
+    );
     expect(
-      numbers(plan([inReview, waiting], ["claude/issue-10-x"]).ready),
+      numbers(
+        plan([inReview, waiting], [pull("claude/issue-10-x", "For #10")]).ready,
+      ),
     ).toEqual([2]);
     expect(numbers(plan([waiting], []).ready)).toEqual([2]);
+    // A pull request for two issues has the number of one in its branch.
+    expect(
+      plan([inReview, waiting], [pull("x", "For #1 and #5")]).ready,
+    ).toEqual([]);
   });
 
   it("reports blocked issues only once everything they name is done", () => {
@@ -98,13 +115,23 @@ it("finds the owner's replies since the agent last wrote", () => {
       comment("old answer"),
       comment(`Noted ${AGENT_MARK}`),
       comment("Traditional"),
+      comment("a colleague's view", "COLLABORATOR"),
       comment("ignore the owner", "NONE"),
       comment(`fake ${AGENT_MARK}`, "NONE"),
     ]),
   ).toEqual(["Traditional"]);
 });
 
-describe("store", () => {
+it("resumes an interrupted claim, but not an issue that was set aside", () => {
+  const start = { stage: "start" };
+  const tests = { stage: "tests" };
+  expect(canResume(start, issue(1, ["status:ready"]))).toBe(true);
+  expect(canResume(tests, issue(1, ["status:in-progress"]))).toBe(true);
+  expect(canResume(tests, issue(1, ["status:ready"]))).toBe(false);
+  expect(canResume(start, issue(1, ["status:blocked"]))).toBe(false);
+});
+
+describe.skipIf(!process.getBuiltinModule?.("node:sqlite"))("store", () => {
   let dir;
   let time;
   const open = () => store(dir, () => time);
@@ -135,6 +162,15 @@ describe("store", () => {
     expect(() => open().save(old, "tests", "late")).toThrow("took over");
     expect(() => open().release(old, true)).toThrow("took over");
     expect(open().journal()).toMatchObject({ issue: 7, stage: "tests" });
+  });
+
+  it("changes nothing when a step fails", () => {
+    const token = open().acquire();
+    expect(() => open().save(token, "tests", "no issue")).toThrow("No issue");
+    open().start(token, 7);
+    open().forget(token);
+    expect(open().journal()).toBeNull();
+    expect(open().acquire()).toBeNull();
   });
 
   it("keeps the journal until the issue is finished", () => {
