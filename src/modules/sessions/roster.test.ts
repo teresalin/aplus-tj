@@ -43,6 +43,20 @@ describe("splitRosterByAttendance", () => {
     expect(absent.map((s) => s.id)).toEqual(["last-day"]);
   });
 
+  it("uses the school's date for a session before 08:00 in Taipei", () => {
+    const { absent } = splitRosterByAttendance(
+      new Date("2026-10-02T23:30:00.000Z"), // Saturday 07:30 in Taipei
+      [
+        enrolled("from-saturday", "2026-10-03"),
+        enrolled("until-friday", "2026-01-01", "2026-10-02"),
+        // Older rows can start at a time of day.
+        enrolled("older-row", "2026-10-03T08:00:00Z"),
+      ],
+      [],
+    );
+    expect(absent.map((s) => s.id)).toEqual(["from-saturday", "older-row"]);
+  });
+
   it("lists everyone enrolled on the date once, present or not", () => {
     const { absent, enrolled: roster } = splitRosterByAttendance(
       sessionStart,

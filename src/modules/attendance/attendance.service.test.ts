@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const findClass = vi.hoisted(() => vi.fn());
 const tx = vi.hoisted(() => ({
   $queryRaw: vi.fn(),
   session: { findFirst: vi.fn() },
   attendance: { createMany: vi.fn(), deleteMany: vi.fn() },
 }));
 vi.mock("@/lib/prisma", () => ({
-  default: { $transaction: (run: (client: typeof tx) => unknown) => run(tx) },
+  default: {
+    $transaction: (run: (client: typeof tx) => unknown) => run(tx),
+    class: { findFirst: findClass },
+  },
 }));
 
 import { attendanceService } from "./attendance.service";
@@ -63,6 +67,21 @@ beforeEach(() => {
   setSession();
 });
 afterEach(() => vi.useRealTimers());
+
+describe("AttendanceService.getWeek", () => {
+  it("reads sessions from Sunday to Sunday at the school", async () => {
+    await attendanceService.getWeek("class", new Date("2026-09-27"));
+    const { classStudents, sessions } = findClass.mock.calls[0][0].select;
+    expect(sessions.where.startTime).toEqual({
+      gte: new Date("2026-09-26T16:00:00.000Z"),
+      lt: new Date("2026-10-03T16:00:00.000Z"),
+    });
+    // Enrollment dates are date-only, so they compare with the day itself.
+    expect(classStudents.where.startDate).toEqual({
+      lt: new Date("2026-10-04"),
+    });
+  });
+});
 
 describe("AttendanceService.record", () => {
   it("locks first, then adds and removes only what was asked", async () => {

@@ -78,6 +78,16 @@ describe("EnrollmentService.create", () => {
     expect(tx.classStudent.create).toHaveBeenCalledTimes(1);
   });
 
+  it("counts places from the school's today", async () => {
+    vi.setSystemTime(new Date("2026-06-15T16:00:00.000Z")); // June 16th in Taipei
+    tx.classStudent.findMany.mockResolvedValue([
+      enrolled("bob", "2026-01-01", "2026-06-15"),
+      enrolled("carol", "2026-01-01"),
+    ]);
+    await enroll("2026-06-01");
+    expect(tx.classStudent.create).toHaveBeenCalled();
+  });
+
   it("ignores how full the class was in the past", async () => {
     tx.classStudent.findMany.mockResolvedValue([
       enrolled("bob", "2026-01-01", "2026-06-14"),
@@ -130,9 +140,10 @@ describe("EnrollmentService.update", () => {
     await change("2026-06-15", "2026-06-15");
     expect(tx.classStudent.update).toHaveBeenCalledTimes(1);
     // A session earlier that day counts as during the enrollment.
-    expect(tx.session.findFirst.mock.calls[0][0].where.startTime.gte).toEqual(
-      new Date("2026-06-15"),
-    );
+    const { startTime, NOT } = tx.session.findFirst.mock.calls[0][0].where;
+    expect(startTime.gte).toEqual(new Date("2026-06-14T16:00:00.000Z"));
+    // The last day ends at midnight in Taipei.
+    expect(NOT.startTime.lt).toEqual(new Date("2026-06-15T16:00:00.000Z"));
 
     setClass(null);
     tx.classStudent.findMany.mockResolvedValue([
@@ -171,11 +182,11 @@ describe("EnrollmentService.update", () => {
     expect(tx.session.findFirst.mock.calls[0][0].where).toEqual({
       classId: "class",
       attendances: { some: { studentId: "alice" } },
-      startTime: { gte: new Date("2026-01-01") },
+      startTime: { gte: new Date("2025-12-31T16:00:00.000Z") },
       NOT: {
         startTime: {
-          gte: new Date("2026-01-01"),
-          lt: new Date("2026-06-10"),
+          gte: new Date("2025-12-31T16:00:00.000Z"),
+          lt: new Date("2026-06-09T16:00:00.000Z"),
         },
       },
     });
@@ -194,7 +205,7 @@ describe("EnrollmentService.delete", () => {
     await expect(remove()).rejects.toThrow("can't be deleted");
     expect(tx.session.findFirst.mock.calls[0][0].where).toEqual({
       classId: "class",
-      startTime: { gte: new Date("2026-01-01") },
+      startTime: { gte: new Date("2025-12-31T16:00:00.000Z") },
       OR: [
         { status: "Scheduled", startTime: { lte: new Date() } },
         { attendances: { some: { studentId: "alice" } } },

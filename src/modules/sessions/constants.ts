@@ -1,6 +1,7 @@
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import type { Prisma, SessionStatus } from "@prisma/client";
+import { schoolDay, startOfSchoolDay } from "@/lib/dates";
 
 dayjs.extend(utc);
 
@@ -28,22 +29,22 @@ export function parseSessionRange(raw?: string | string[]): SessionRange {
     : DEFAULT_SESSION_RANGE;
 }
 
-/** The session start-time window for a range, in UTC (`undefined` = no limit). */
+/** The session start-time window for a range, in the school's timezone (`undefined` = no limit). */
 export function sessionStartTimeFilter(
   range: SessionRange,
   now: Date = new Date(),
 ): Prisma.DateTimeFilter | undefined {
-  const today = dayjs.utc(now);
+  const today = dayjs.utc(schoolDay(now));
   switch (range) {
     case "last7Days":
-      return { gte: today.subtract(7, "day").toDate(), lt: now };
+      return { gte: dayjs.utc(now).subtract(7, "day").toDate(), lt: now };
     case "thisMonth":
       return {
-        gte: today.startOf("month").toDate(),
-        lt: today.startOf("month").add(1, "month").toDate(),
+        gte: startOfSchoolDay(today.startOf("month").toDate()),
+        lt: startOfSchoolDay(today.startOf("month").add(1, "month").toDate()),
       };
     case "yearToDate":
-      return { gte: today.startOf("year").toDate() };
+      return { gte: startOfSchoolDay(today.startOf("year").toDate()) };
     case "all":
       return undefined;
   }

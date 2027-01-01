@@ -2,6 +2,7 @@ import "server-only";
 import dayjs from "dayjs";
 import utc from "dayjs/plugin/utc";
 import type { Session } from "next-auth";
+import { startOfSchoolDay } from "@/lib/dates";
 import { HttpError, NotFoundError } from "@/lib/errors/custom-errors";
 import prisma from "@/lib/prisma";
 import { activeEnrollmentWhere } from "@/modules/classes";
@@ -48,7 +49,10 @@ export class AttendanceService {
         },
         sessions: {
           where: {
-            startTime: { gte: weekStart, lt: weekEnd },
+            startTime: {
+              gte: startOfSchoolDay(weekStart),
+              lt: startOfSchoolDay(weekEnd),
+            },
             status: "Scheduled",
           },
           select: {

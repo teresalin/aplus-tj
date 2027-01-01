@@ -17,10 +17,16 @@ describe("parseSessionRange", () => {
 describe("sessionStartTimeFilter", () => {
   const now = new Date("2026-09-27T15:30:00.000Z");
 
-  it("covers the whole current UTC month", () => {
+  it("covers the whole current month at the school", () => {
     expect(sessionStartTimeFilter("thisMonth", now)).toEqual({
-      gte: new Date("2026-09-01T00:00:00.000Z"),
-      lt: new Date("2026-10-01T00:00:00.000Z"),
+      gte: new Date("2026-08-31T16:00:00.000Z"),
+      lt: new Date("2026-09-30T16:00:00.000Z"),
+    });
+    // Midnight on October 1st in Taipei, still September in UTC.
+    const october = new Date("2026-09-30T16:00:00.000Z");
+    expect(sessionStartTimeFilter("thisMonth", october)).toEqual({
+      gte: october,
+      lt: new Date("2026-10-31T16:00:00.000Z"),
     });
   });
 
@@ -33,7 +39,7 @@ describe("sessionStartTimeFilter", () => {
 
   it("starts year to date on January 1st", () => {
     expect(sessionStartTimeFilter("yearToDate", now)).toEqual({
-      gte: new Date("2026-01-01T00:00:00.000Z"),
+      gte: new Date("2025-12-31T16:00:00.000Z"),
     });
   });
 

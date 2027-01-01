@@ -1,6 +1,6 @@
 import "server-only";
 import prisma from "@/lib/prisma";
-import { startOfUtcDay } from "@/lib/dates";
+import { schoolDay } from "@/lib/dates";
 import {
   enrollmentInclude,
   openEnrollmentCount,
@@ -15,7 +15,7 @@ export class StudentService {
       where: { id },
       include: {
         ...studentIncludes.full,
-        _count: openEnrollmentCount(startOfUtcDay()),
+        _count: openEnrollmentCount(schoolDay()),
       },
     });
   }
@@ -24,7 +24,7 @@ export class StudentService {
     return await prisma.student.findMany({
       include: {
         ...studentIncludes.summary,
-        _count: openEnrollmentCount(startOfUtcDay()),
+        _count: openEnrollmentCount(schoolDay()),
       },
       orderBy: { person: { name: "asc" } },
     });
@@ -33,7 +33,7 @@ export class StudentService {
   async countEnrolled() {
     return await prisma.student.count({
       where: {
-        classStudents: { some: openEnrollmentWhere(startOfUtcDay()) },
+        classStudents: { some: openEnrollmentWhere(schoolDay()) },
       },
     });
   }
