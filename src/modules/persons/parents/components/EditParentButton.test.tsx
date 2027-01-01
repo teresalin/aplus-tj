@@ -51,7 +51,9 @@ async function save(succeeds: boolean) {
     setOpening,
   ]);
   mocks.mutate.mockReset().mockResolvedValue(succeeds);
-  render(<EditParentButton parent={parent} />);
+  // Someone else saved notes since the dialog opened.
+  const person = { ...parent.person, notes: "Newer" };
+  render(<EditParentButton parent={{ ...parent, person }} />);
   const { open, onSubmit } = mocks.dialog.mock.lastCall![0];
   expect(open).toBe(true);
   await onSubmit({ ...toParentFormValues(parent), phone: "0922" });
@@ -60,6 +62,7 @@ async function save(succeeds: boolean) {
 
 it("closes only the dialog that was saved", async () => {
   const { opening, updates } = await save(true);
+  // The newer notes stay as they are.
   expect(mocks.mutate.mock.calls[0][0].body).toEqual({ phone: "0922" });
   expect(updates).toHaveLength(1);
   expect(updates[0](opening)).toBeNull();
