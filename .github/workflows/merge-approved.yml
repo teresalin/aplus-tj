@@ -86,8 +86,13 @@ jobs:
           # Waiting for a person isn't a failure, so the check stays green.
           stop() { echo "::notice::Not merging: $1 Check it and merge it yourself."; exit 0; }
 
-          # A push and Sourcery's review can each start this.
-          [ "$(gh api "$pr" --jq '.merged')" != true ] || { echo "Already merged."; exit 0; }
+          # Each answer gets its own line, because a failed request inside a
+          # comparison would look like a reason to stop.
+
+          # A push and Sourcery's review can each start this. The run that merged
+          # may have failed to start CI, so this one does it again.
+          merged=$(gh api "$pr" --jq '.merged')
+          [ "$merged" != true ] || { echo "Already merged."; echo "merged=true" >>"$GITHUB_OUTPUT"; exit 0; }
 
           # The newest run of a reviewer's check, or nothing if it never started.
           # CodeRabbit's also passes when it is out of credit. Only the title differs.
@@ -109,7 +114,8 @@ jobs:
           fi
 
           # GitHub lists at most 250 commits of a PR.
-          [ "$(gh api "$pr" --jq '.commits')" -le 250 ] || stop "it has too many commits to check."
+          commits=$(gh api "$pr" --jq '.commits')
+          [ "$commits" -le 250 ] || stop "it has too many commits to check."
           authors=$(gh api --paginate "$pr/commits" --jq '.[] | .author.login // empty')
           if grep -qixE '(coderabbitai|sourcery-ai)\[bot\]' <<<"$authors"; then
             stop "a reviewer wrote part of this PR, so its review doesn't count."
@@ -125,8 +131,9 @@ jobs:
 
           # Things that can change while CI runs. GITHUB_SHA is the merge commit
           # CI tested; its parents are the base and the PR commit.
-          [ -z "$REVIEW" ] || [ "$(gh api "$pr/reviews/$REVIEW" --jq '.state')" = APPROVED ] ||
-            stop "CodeRabbit's approval was withdrawn."
+          approval=APPROVED
+          [ -z "$REVIEW" ] || approval=$(gh api "$pr/reviews/$REVIEW" --jq '.state')
+          [ "$approval" = APPROVED ] || stop "CodeRabbit's approval was withdrawn."
           retargeted=$(gh api --paginate "repos/$GH_REPO/issues/$PR/timeline" --jq '.[] | select(.event | IN("base_ref_changed", "automatic_base_change_succeeded")) | .event')
           [ -z "$retargeted" ] || stop "its target branch was changed, so the reviews may not cover all of it."
           tested=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq '[.parents[].sha] | join(" ")')

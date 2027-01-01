@@ -200,6 +200,8 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
   it("does nothing when another run already merged it", () => {
     const output = merge({ pr: { merged: true } });
     expect(output).toContain("Already merged");
+    // Its CI may not have started.
+    expect(output).toContain("merged=true");
     expect(output).not.toContain("MERGED");
   });
 
@@ -251,8 +253,20 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
     expect(output).not.toContain("FAILED");
   });
 
-  it("fails when it can't find out whether to merge", () => {
-    const output = merge({ files: null });
+  it("starts CI on the base branch only after a merge", () => {
+    expect(workflow).toContain(
+      "- if: steps.merge.outputs.merged == 'true'\n        run: gh workflow run ci.yml",
+    );
+    expect(workflow.match(/gh workflow run/g)).toHaveLength(1);
+  });
+
+  it.each([
+    ["the pull request", { pr: "error" }],
+    ["its files", { files: null }],
+    ["the approval", { approval: "error" }],
+    ["the target branch", { live: "error" }],
+  ])("fails when it can't read %s", (_, answers) => {
+    const output = merge(answers);
     expect(output).toContain("FAILED");
     expect(output).not.toContain("MERGED");
   });
