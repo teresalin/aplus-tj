@@ -54,6 +54,7 @@ export const UpdatePersonSchema = CreatePersonSchema.extend({
     .string()
     .trim()
     .transform((v) => v || null),
+  active: z.boolean(),
 }).partial();
 
 export type CreatePersonDTO = z.infer<typeof CreatePersonSchema>;

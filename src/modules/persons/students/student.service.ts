@@ -88,6 +88,7 @@ export class StudentService {
             ...(data.email !== undefined && { email: data.email }),
             ...(data.dateOfBirth && { dateOfBirth: data.dateOfBirth }),
             ...(data.notes !== undefined && { notes: data.notes }),
+            ...(data.active !== undefined && { active: data.active }),
           },
         },
       },

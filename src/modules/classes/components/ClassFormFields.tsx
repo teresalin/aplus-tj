@@ -14,7 +14,7 @@ import Typography from "@mui/material/Typography";
 import FormSection, { fullRowSx } from "@/components/FormSection";
 import { daysOfWeek, type DayOfWeek } from "@/constants";
 import type { Grade } from "@/modules/grades";
-import type { StaffOption } from "@/modules/persons/staffs";
+import { selectableTeachers, type StaffOption } from "@/modules/persons/staffs";
 import type { ClassDetail, ScheduleInput } from "@/modules/classes";
 
 dayjs.extend(customParseFormat);
@@ -179,7 +179,7 @@ const ClassFormFields = ({
           value={teacherId}
           onChange={(e) => handleInputChange("teacherId", e.target.value)}
         >
-          {teachers.map((teacher) => (
+          {selectableTeachers(teachers, teacherId).map((teacher) => (
             <MenuItem key={teacher.id} value={teacher.id}>
               {teacher.name}
             </MenuItem>

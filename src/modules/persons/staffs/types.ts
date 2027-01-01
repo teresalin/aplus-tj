@@ -59,4 +59,13 @@ export type StaffWithClasses = Prisma.StaffGetPayload<{
 export interface StaffOption {
   id: string;
   name: string;
+  active: boolean;
+}
+
+/** The staff to offer as teachers: active ones, and the one already chosen. */
+export function selectableTeachers(
+  teachers: StaffOption[],
+  selectedId: string,
+): StaffOption[] {
+  return teachers.filter((t) => t.active || t.id === selectedId);
 }

@@ -24,6 +24,8 @@ export interface StudentFormValues {
   textbookPublisher: string;
   admissionDate: Dayjs | null;
   departureDate: Dayjs | null;
+  /** Shown only when editing; new people start active. */
+  active: boolean;
 }
 
 export const emptyStudentFormValues: StudentFormValues = {
@@ -39,6 +41,7 @@ export const emptyStudentFormValues: StudentFormValues = {
   textbookPublisher: "",
   admissionDate: null,
   departureDate: null,
+  active: true,
 };
 
 export function toStudentFormValues(student: Student): StudentFormValues {
@@ -55,6 +58,7 @@ export function toStudentFormValues(student: Student): StudentFormValues {
     textbookPublisher: student.textbookPublisher ?? "",
     admissionDate: toPickerDate(student.admissionDate),
     departureDate: toPickerDate(student.departureDate),
+    active: student.person.active,
   };
 }
 
