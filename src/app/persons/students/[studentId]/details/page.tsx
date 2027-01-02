@@ -9,6 +9,8 @@ import { isUuid } from "@/lib/ids";
 import { formatDate } from "@/lib/dates";
 import { gradeService } from "@/modules/grades/grade.service";
 import { PersonHeader } from "@/modules/persons/components/PersonDetails";
+import FamilyLinksSection from "@/modules/persons/student-parents/components/FamilyLinksSection";
+import { studentParentService } from "@/modules/persons/student-parents/student-parent.service";
 import { EditStudentButton } from "@/modules/persons/students/components";
 import { studentStatus } from "@/modules/persons/students";
 import { studentService } from "@/modules/persons/students/student.service";
@@ -20,13 +22,15 @@ export default async function StudentDetailsPage({
 }: {
   params: Promise<{ studentId: string }>;
 }) {
-  await requirePageAccess();
+  const { user } = await requirePageAccess();
   const { studentId } = await params;
   if (!isUuid(studentId)) notFound();
 
-  const [student, grades] = await Promise.all([
+  const [student, grades, parents, parentOptions] = await Promise.all([
     studentService.getById(studentId),
     gradeService.getAll(),
+    studentParentService.getParents(studentId),
+    user.role === "admin" ? studentParentService.getOptions("parent") : null,
   ]);
   if (!student) notFound();
 
@@ -37,6 +41,12 @@ export default async function StudentDetailsPage({
         status={studentStatus(student)}
         subtitle={student.person.preferredName}
         action={<EditStudentButton student={student} grades={grades} />}
+      />
+      <FamilyLinksSection
+        listing="parent"
+        personId={student.id}
+        links={parents}
+        options={parentOptions}
       />
       <Section title="School">
         <DetailList
