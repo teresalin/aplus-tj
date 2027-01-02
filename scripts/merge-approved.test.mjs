@@ -47,7 +47,8 @@ esac
 jq -r "$query" "$(dirname "$0")/$name.json"
 `;
 
-const bot = (login, body, commit_id = "head", state = "COMMENTED") => ({
+const bot = (login, body, commit_id = "head", state = "COMMENTED", id = 5) => ({
+  id,
   user: { login: `${login}[bot]`, type: "Bot" },
   author_association: "NONE",
   body,
@@ -73,7 +74,7 @@ const outOfCredit = {
     },
   ],
 };
-// Who closed each of CodeRabbit's threads, or null while it is open.
+// Who closed each thread of CodeRabbit's review 5, or null while it is open.
 const threads = (...closers) => ({
   data: {
     repository: {
@@ -86,7 +87,7 @@ const threads = (...closers) => ({
               nodes: [
                 {
                   author: { login: "coderabbitai" },
-                  originalCommit: { oid: "head" },
+                  pullRequestReview: { databaseId: 5 },
                 },
               ],
             },
@@ -297,10 +298,16 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
       expect(closedBy(...closers)).toContain("didn't withdraw them");
     }
     // Merging main in doesn't hide them.
-    const later = merge({ reviews, threads: threads(AGENT) }, "9", mergeStep, {
-      env: { SHA: "merge", GITHUB_SHA: "merge" },
-    });
-    expect(later).toContain("didn't withdraw them");
+    const onMerge = (...all) =>
+      merge({ reviews: all, threads: threads(AGENT) }, "9", mergeStep, {
+        env: { SHA: "merge", GITHUB_SHA: "merge" },
+      });
+    expect(onMerge(...reviews)).toContain("didn't withdraw them");
+    // Of other commits, only objections made after the approval count.
+    const between = (id) =>
+      onMerge(bot("coderabbitai", "", "between", "CHANGES_REQUESTED", id));
+    expect(between(10)).toContain("didn't withdraw them");
+    expect(between(8)).toContain("MERGED");
   });
 
   describe("an approval of an earlier commit", () => {
@@ -345,12 +352,14 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
     it("still holds after only main was merged in", () => {
       const output = carry(mergeMain);
       expect(output).toContain("needed=true");
-      expect(output).toMatch(/^review=/m);
+      expect(output).toMatch(/^review=5$/m);
     });
 
     it("doesn't hold once it was withdrawn", () => {
       for (const state of ["CHANGES_REQUESTED", "DISMISSED"]) {
-        expect(carry(mergeMain, { state })).not.toContain("needed=true");
+        const output = carry(mergeMain, { state });
+        expect(output).toContain("CodeRabbit hasn't approved this");
+        expect(output).not.toContain("needed=true");
       }
     });
 
@@ -391,17 +400,22 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
       const output = carry(mergeMain, { env, pulls: [pull(false)] });
       expect(output).toContain("pr=7\nbase=main");
       expect(output).toContain("needed=true");
-      expect(carry(mergeMain, { env, pulls: [pull(true)] })).not.toContain(
-        "needed=true",
-      );
+      const draft = carry(mergeMain, { env, pulls: [pull(true)] });
+      expect(draft).toContain("only a draft");
+      expect(draft).not.toContain("needed=true");
+      const two = carry(mergeMain, { env, pulls: [pull(false), pull(false)] });
+      expect(two).toContain("several open pull requests");
+      expect(two).not.toContain("needed=true");
     });
   });
 
-  it("starts CI on the base branch only after a merge", () => {
-    expect(workflow).toContain(
-      "- if: steps.merge.outputs.merged == 'true'\n        run: gh workflow run ci.yml",
-    );
-    expect(workflow.match(/gh workflow run/g)).toHaveLength(1);
+  it("starts CI and the other updates only after a merge", () => {
+    const after = workflow.split(
+      "- if: steps.merge.outputs.merged == 'true'\n",
+    )[1];
+    expect(after).toContain("gh workflow run ci.yml");
+    expect(after).toContain("gh workflow run update-prs.yml");
+    expect(workflow.match(/gh workflow run/g)).toHaveLength(2);
   });
 
   it.each([

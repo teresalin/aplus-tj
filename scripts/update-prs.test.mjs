@@ -27,6 +27,7 @@ case "$*" in
   */commits/sha-skipped/*) echo '{"check_runs":[{"conclusion":"skipped"}]}' | jq "$4" ;;
   */commits/sha-*) echo 1 ;;
   "workflow run ci.yml --ref behind-no-ci") exit 1 ;;
+  "workflow run merge-approved.yml --ref behind-no-merge") exit 1 ;;
   "workflow run merge-approved.yml --ref "*) echo "Merge for $5" ;;
   "workflow run ci.yml --ref "*) echo "CI for $5" ;;
   *) echo "unexpected: $*" >&2; exit 1 ;;
@@ -80,6 +81,12 @@ it.each(["broken", "refused", "behind-no-ci", "unreadable"])(
     expect(output).toContain("CI for behind");
   },
 );
+
+it("leaves CI for the next run when the merge didn't start", () => {
+  const { status, output } = update("behind-no-merge");
+  expect(status).toBe(1);
+  expect(output).not.toContain("CI for");
+});
 
 it("starts CI that an earlier run failed to start", () => {
   expect(update("untested").output).toContain("CI for untested");

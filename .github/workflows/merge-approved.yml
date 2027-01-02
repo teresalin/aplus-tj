@@ -53,6 +53,10 @@ jobs:
         run: |
           if [ -z "$PR" ]; then
             pulls=$(gh api "repos/$GH_REPO/pulls?state=open&head=${GH_REPO%/*}:$GITHUB_REF_NAME" --jq '.[] | select((.draft | not) and .head.repo.full_name == env.GH_REPO) | "\(.number) \(.base.ref)"')
+            if [ "$(wc -l <<<"$pulls")" -gt 1 ]; then
+              echo "::error::This branch has several open pull requests, so it isn't clear which one to merge."
+              exit 1
+            fi
             read -r PR BASE <<<"$pulls"
             [ -n "$PR" ] || { echo "This branch has no open pull request, or only a draft."; exit 0; }
           fi
@@ -187,20 +191,9 @@ jobs:
           [ "${approval% *}" = APPROVED ] || stop "CodeRabbit's approval was withdrawn."
           retargeted=$(gh api --paginate "repos/$GH_REPO/issues/$PR/timeline" --jq '.[] | select(.event | IN("base_ref_changed", "automatic_base_change_succeeded")) | .event')
           [ -z "$retargeted" ] || stop "its target branch was changed, so the reviews may not cover all of it."
-          live=$(gh api "repos/$GH_REPO/git/ref/heads/$BASE" --jq '.object.sha')
-          if [ "$GITHUB_SHA" = "$SHA" ]; then
-            # Started on the branch, so CI tested the branch itself.
-            behind=$(gh api "repos/$GH_REPO/compare/$live...$SHA" --jq '.behind_by')
-          else
-            # GITHUB_SHA is the merge commit CI tested; its parents are the base
-            # and the PR commit.
-            tested=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq '[.parents[].sha] | join(" ")')
-            [ "$tested" = "$live $SHA" ] && behind=0 || behind=1
-          fi
-          [ "$behind" = 0 ] || later "$BASE or this PR changed after CI tested it. update-prs.yml brings in $BASE and starts this again."
 
-          # From here on, what the reviews say. It's read last, and their checks
-          # first, because a reviewer posts its findings before its check completes.
+          # From here on, what the reviews say. Their checks are read first, because
+          # a reviewer posts its findings before its check completes.
           coderabbit=$(review CodeRabbit coderabbitai)
           sourcery=$(review Sourcery%20review sourcery-ai)
           for state in "$coderabbit" "$sourcery"; do
@@ -227,7 +220,7 @@ jobs:
                     nodes {
                       isResolved
                       resolvedBy { login }
-                      comments(first: 1) { nodes { author { login } originalCommit { oid } } }
+                      comments(first: 1) { nodes { author { login } pullRequestReview { databaseId } } }
                     }
                   }
                 }
@@ -236,21 +229,21 @@ jobs:
               | .comments.nodes[0] as $first
               | if (.isResolved | not) then "open"
                 elif $first.author.login != "coderabbitai" then empty
-                elif .resolvedBy.login == "coderabbitai[bot]" then "withdrawn \($first.originalCommit.oid)"
-                else "closed \($first.originalCommit.oid)" end')
+                elif .resolvedBy.login == "coderabbitai[bot]" then "withdrawn \($first.pullRequestReview.databaseId)"
+                else "closed \($first.pullRequestReview.databaseId)" end')
           ! grep -qx open <<<"$threads" || stop "it has open review threads."
 
-          # Approving the commit it objected to is fine only if it closed each of
-          # those findings itself. A dismissed review no longer says what it was.
-          objections=$(gh api --paginate "$pr/reviews" --jq '.[] | select(.user.login == "coderabbitai[bot]" and (.state | IN("CHANGES_REQUESTED", "DISMISSED"))) | "\(.state) \(.commit_id)"')
-          for commit in "$SHA" "$approved"; do
-            if grep -qx "DISMISSED $commit" <<<"$objections" || {
-              grep -qx "CHANGES_REQUESTED $commit" <<<"$objections" &&
-                { ! grep -qx "withdrawn $commit" <<<"$threads" || grep -qx "closed $commit" <<<"$threads"; }
-            }; then
-              stop "CodeRabbit asked for changes on the commit it approved and didn't withdraw them, or one of its reviews of it was dismissed."
+          # An objection to the approved or the tested commit, or one made after the
+          # approval, is settled only if CodeRabbit closed each of its findings
+          # itself. A dismissed review no longer says what it was.
+          objections=$(gh api --paginate "$pr/reviews" --jq '.[] | select(.user.login == "coderabbitai[bot]" and (.state | IN("CHANGES_REQUESTED", "DISMISSED"))) | "\(.state) \(.id) \(.commit_id)"')
+          while read -r state id commit; do
+            [ -n "$id" ] || continue
+            [ "$commit" = "$SHA" ] || [ "$commit" = "$approved" ] || [ "$id" -gt "${REVIEW:-$id}" ] || continue
+            if [ "$state" = DISMISSED ] || ! grep -qx "withdrawn $id" <<<"$threads" || grep -qx "closed $id" <<<"$threads"; then
+              stop "CodeRabbit asked for changes and didn't withdraw them, or one of its reviews was dismissed."
             fi
-          done
+          done <<<"$objections"
 
           # Sourcery's check passes even when it asks for a person. It may not repeat that
           # after a push, so its latest assessment counts, whichever commit it is on.
@@ -258,9 +251,25 @@ jobs:
           assessments=$(gh api --paginate "$pr/reviews" --jq '.[] | select(.user.login == "sourcery-ai[bot]") | .body // "" | select(contains("Sourcery assessment")) | test("needs a human reviewer"; "i")')
           [ "$(tail -n 1 <<<"$assessments")" != true ] || stop "Sourcery says it needs a human reviewer."
 
+          # Right before the merge, because GitHub can't refuse one onto a newer base.
+          live=$(gh api "repos/$GH_REPO/git/ref/heads/$BASE" --jq '.object.sha')
+          if [ "$GITHUB_SHA" = "$SHA" ]; then
+            # Started on the branch, so CI tested the branch itself.
+            behind=$(gh api "repos/$GH_REPO/compare/$live...$SHA" --jq '.behind_by')
+          else
+            # GITHUB_SHA is the merge commit CI tested; its parents are the base
+            # and the PR commit.
+            tested=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq '[.parents[].sha] | join(" ")')
+            [ "$tested" = "$live $SHA" ] && behind=0 || behind=1
+          fi
+          [ "$behind" = 0 ] || later "$BASE or this PR changed after CI tested it. update-prs.yml brings in $BASE and starts this again."
+
           # Refuses if anything was pushed after the review.
           gh pr merge "$PR" --merge --match-head-commit "$SHA"
           echo "merged=true" >>"$GITHUB_OUTPUT"
       # A merge made with GITHUB_TOKEN doesn't start CI on the base branch.
       - if: steps.merge.outputs.merged == 'true'
-        run: gh workflow run ci.yml --ref "$BASE"
+        run: |
+          gh workflow run ci.yml --ref "$BASE"
+          # Nor does it update the other pull requests.
+          [ "$BASE" != main ] || gh workflow run update-prs.yml --ref main

@@ -7,9 +7,10 @@ Say that a pull request needs a human reviewer only when a person has to decide 
 - it can lose or wrongly change stored data, or can't be undone after a deploy;
 - it changes sign-in, roles, secrets or security settings, or shows personal data to people who can't already see that kind of data in the app;
 - it changes tuition, billing or payments;
-- the code contradicts what the pull request or its issue says it should do.
+- the code contradicts what the pull request or its issue says it should do;
+- you found something that has to be fixed but can't post it as a review thread, for example on a line outside the diff.
 
-Findings that the author can fix aren't a reason by themselves: report them, and every open one blocks the merge anyway. Neither are the size of a change, or personal data shown to staff who already see the same kind elsewhere. This is only about who merges. Review everything just as thoroughly either way, and when in doubt ask for a person.
+Findings that the author can fix aren't a reason by themselves: post them as review threads, and every open thread blocks the merge. Neither are the size of a change, or personal data shown to staff who already see the same kind elsewhere. This is only about who merges. Review everything just as thoroughly either way, and when in doubt ask for a person.
 
 These are easy to miss, so check them as well. They don't limit the review:
 

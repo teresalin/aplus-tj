@@ -53,6 +53,35 @@ export const withoutOldAttempts = (checks) => {
   );
 };
 
+// The merge starts again by itself after this one.
+const RETRY = "Not merging yet: ";
+
+// CodeRabbit's last verdict. Replies to its findings are comments.
+const verdictOf = (reviews) =>
+  reviews.findLast(
+    (r) => r.user?.login === "coderabbitai[bot]" && r.state !== "COMMENTED",
+  );
+
+// The same rule as merge-approved.yml: an approval still holds if only the
+// target branch was merged in since, without adding anything to the merge.
+export function approvalHolds(approved, sha, base, git) {
+  for (let commit = sha; commit !== approved; ) {
+    const [own, merged, ...extra] = git("log", "-1", "--format=%P", commit)
+      .split(" ")
+      .filter(Boolean);
+    if (!merged || extra.length) return false;
+    try {
+      git("merge-base", "--is-ancestor", merged, `origin/${base}`);
+      const tree = git("merge-tree", "--write-tree", own, merged);
+      if (tree !== git("rev-parse", `${commit}^{tree}`)) return false;
+    } catch {
+      return false;
+    }
+    commit = own;
+  }
+  return true;
+}
+
 // The reasons merge-approved.yml gave for leaving the merge to a person. Its
 // check is green then, and the reasons are in its annotations.
 export async function stopReasons(checks, annotationsOf) {
@@ -61,7 +90,8 @@ export async function stopReasons(checks, annotationsOf) {
   );
   return annotations
     .flat()
-    .map(({ message }) => message.match(/^Not merging: (.*)/)?.[1])
+    .map(({ message }) => message.match(/^Not merging(?: yet)?: (.*)/))
+    .map((found) => (found?.[0].startsWith(RETRY) ? found[0] : found?.[1]))
     .filter(Boolean);
 }
 
@@ -73,7 +103,7 @@ export function report({
   reviews,
   conversation,
   messages,
-  commits = [],
+  holds = false,
   checks,
   stops,
   pr,
@@ -143,20 +173,20 @@ export function report({
     (item) => !trusted(item),
   );
   // Nor when CodeRabbit reviewed it but had doubts, or its approval is gone.
-  // An approval still holds once main was merged in, but not after new code.
-  const verdict = reviews.findLast(
-    (r) => r.user?.login === "coderabbitai[bot]" && r.state !== "COMMENTED",
-  );
-  const approvedAt = commits.findIndex((c) => c.sha === verdict?.commit_id);
-  const holds =
-    verdict?.commit_id === sha ||
-    (approvedAt >= 0 &&
-      commits.slice(approvedAt + 1).every((c) => c.parents.length > 1));
+  const verdict = verdictOf(reviews);
   const unapproved =
-    reviewed("CodeRabbit") && !(verdict?.state === "APPROVED" && holds);
+    reviewed("CodeRabbit") &&
+    !(verdict?.state === "APPROVED" && (verdict.commit_id === sha || holds));
+  const waiting = pr.merged ? [] : stops.filter((s) => s.startsWith(RETRY));
+  for (const reason of waiting) {
+    open = true;
+    lines.push(`STILL WAITING: ${reason} Pull, then run this again.`);
+  }
   for (const reason of [
     // NOT FULLY REVIEWED already says this, and a person isn't needed for it.
-    ...stops.filter((s) => !s.startsWith("no reviewer has reviewed")),
+    ...stops.filter(
+      (s) => !s.startsWith("no reviewer has reviewed") && !s.startsWith(RETRY),
+    ),
     ...(unapproved
       ? ["CodeRabbit finished without approving this commit."]
       : []),
@@ -324,6 +354,13 @@ async function main() {
   const stops = await stopReasons(checks, (id) =>
     api(`check-runs/${id}/annotations`),
   );
+  const verdict = verdictOf(reviews);
+  if (verdict) run("git", "fetch", "-q", "origin", pr.base.ref);
+  const holds =
+    verdict?.state === "APPROVED" &&
+    approvalHolds(verdict.commit_id, sha, pr.base.ref, (...args) =>
+      run("git", ...args),
+    );
   const messages = commits.map((c) => c.commit.message).join("\n");
   console.log(
     report({
@@ -332,7 +369,7 @@ async function main() {
       reviews,
       conversation,
       messages,
-      commits,
+      holds,
       checks,
       stops,
       pr,
