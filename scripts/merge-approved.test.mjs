@@ -33,7 +33,7 @@ case "$*" in
     [ -f "$(dirname "$0")/asked" ] && [ -f "$(dirname "$0")/rerun.json" ] && name=rerun
     touch "$(dirname "$0")/asked" ;;
   */files*) name=files ;;
-  */pulls\\?*) name=pulls ;;
+  *"/pulls -f state=open"*) name=pulls ;;
   */compare/*) name=compare ;;
   */pulls/1/commits*) name=commits ;;
   */reviews/9*) name=approval ;;
@@ -398,17 +398,32 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
       expect(output).not.toContain("needed=true");
     });
 
+    it("covers the approved commit itself, unless its own run merges it", () => {
+      const nothing = () => {};
+      const byHand = { env: { GITHUB_EVENT_NAME: "workflow_dispatch" } };
+      const output = carry(nothing, byHand);
+      expect(output).toContain("needed=true");
+      expect(output).toMatch(/^review=5$/m);
+      const onPush = carry(nothing);
+      expect(onPush).toContain("The approval starts the merge itself");
+      expect(onPush).not.toContain("needed=true");
+    });
+
     it("finds the branch's pull request when started by hand", () => {
       const env = { PR: "", GITHUB_REF_NAME: "feature" };
       const pull = (draft) => ({
         number: 7,
         draft,
-        head: { repo: { full_name: "owner/repo" } },
+        head: { ref: "feature", repo: { full_name: "owner/repo" } },
         base: { ref: "main" },
       });
       const output = carry(mergeMain, { env, pulls: [pull(false)] });
       expect(output).toContain("pr=7\nbase=main");
       expect(output).toContain("needed=true");
+      const other = { ...pull(false), head: { ...pull(false).head, ref: "x" } };
+      expect(carry(mergeMain, { env, pulls: [other] })).toContain(
+        "no open pull request",
+      );
       const draft = carry(mergeMain, { env, pulls: [pull(true)] });
       expect(draft).toContain("only a draft");
       expect(draft).not.toContain("needed=true");

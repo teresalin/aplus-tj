@@ -355,10 +355,14 @@ async function main() {
     api(`check-runs/${id}/annotations`),
   );
   const verdict = verdictOf(reviews);
-  if (verdict) run("git", "fetch", "-q", "origin", pr.base.ref);
+  const base = pr.base.ref;
+  if (verdict) {
+    const tracked = `+refs/heads/${base}:refs/remotes/origin/${base}`;
+    run("git", "fetch", "-q", "origin", tracked);
+  }
   const holds =
     verdict?.state === "APPROVED" &&
-    approvalHolds(verdict.commit_id, sha, pr.base.ref, (...args) =>
+    approvalHolds(verdict.commit_id, sha, base, (...args) =>
       run("git", ...args),
     );
   const messages = commits.map((c) => c.commit.message).join("\n");

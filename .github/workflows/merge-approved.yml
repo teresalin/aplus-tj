@@ -52,7 +52,7 @@ jobs:
       - id: wait
         run: |
           if [ -z "$PR" ]; then
-            pulls=$(gh api "repos/$GH_REPO/pulls?state=open&head=${GH_REPO%/*}:$GITHUB_REF_NAME" --jq '.[] | select((.draft | not) and .head.repo.full_name == env.GH_REPO) | "\(.number) \(.base.ref)"')
+            pulls=$(gh api --paginate -X GET "repos/$GH_REPO/pulls" -f state=open -f head="${GH_REPO%/*}:$GITHUB_REF_NAME" --jq '.[] | select((.draft | not) and .head.repo.full_name == env.GH_REPO and .head.ref == env.GITHUB_REF_NAME) | "\(.number) \(.base.ref)"')
             if [ "$(wc -l <<<"$pulls")" -gt 1 ]; then
               echo "::error::This branch has several open pull requests, so it isn't clear which one to merge."
               exit 1
@@ -274,6 +274,8 @@ jobs:
       # A merge made with GITHUB_TOKEN doesn't start CI on the base branch.
       - if: steps.merge.outputs.merged == 'true'
         run: |
-          gh workflow run ci.yml --ref "$BASE"
+          failed=0
+          gh workflow run ci.yml --ref "$BASE" || failed=1
           # Nor does it update the other pull requests.
-          [ "$BASE" != main ] || gh workflow run update-prs.yml --ref main
+          [ "$BASE" != main ] || gh workflow run update-prs.yml --ref main || failed=1
+          exit "$failed"
