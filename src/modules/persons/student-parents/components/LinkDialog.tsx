@@ -85,15 +85,26 @@ export default function LinkDialog({
       {(values, setValues) => {
         const change = (changes: Partial<LinkDialogValues>) =>
           setValues((prev) => ({ ...prev, ...changes }));
+        const addNewParent = () =>
+          change({
+            person: null,
+            newParent: {
+              ...emptyParentFormValues,
+              // A chosen parent's name isn't a failed search.
+              ...(!values.person && searchedDetails(values.query)),
+            },
+          });
         return (
           <>
             {values.newParent ? (
               <>
                 <Button
+                  // The button that led here is gone, so it can't keep the focus.
+                  autoFocus
                   startIcon={<SearchIcon />}
                   onClick={() => change({ newParent: null, query: "" })}
                 >
-                  Search existing parents instead
+                  Search parents instead
                 </Button>
                 <ParentFormFields
                   parent={values.newParent}
@@ -115,7 +126,11 @@ export default function LinkDialog({
                   options={options}
                   value={values.person}
                   onChange={(_event, person) => change({ person })}
-                  onInputChange={(_event, query) => change({ query })}
+                  // Leaving the field clears it, but the search is still
+                  // needed to start a new parent.
+                  onInputChange={(_event, query, reason) => {
+                    if (reason !== "reset") change({ query });
+                  }}
                   getOptionLabel={(person) => person.name}
                   isOptionEqualToValue={(option, value) =>
                     option.id === value.id
@@ -123,7 +138,15 @@ export default function LinkDialog({
                   filterOptions={(people, { inputValue }) =>
                     people.filter((person) => matchesPerson(person, inputValue))
                   }
-                  noOptionsText={`No ${adding}s found`}
+                  // The list covers the button below it, so it has its own.
+                  noOptionsText={
+                    <>
+                      No {adding}s found.
+                      {adding === "parent" && (
+                        <Button onClick={addNewParent}>Add a new parent</Button>
+                      )}
+                    </>
+                  }
                   renderOption={(props, person) => (
                     <li {...props} key={person.id}>
                       <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
@@ -151,16 +174,7 @@ export default function LinkDialog({
                   <Button
                     sx={{ ...fullRowSx, justifySelf: "start" }}
                     startIcon={<AddIcon />}
-                    onClick={() =>
-                      change({
-                        person: null,
-                        newParent: {
-                          ...emptyParentFormValues,
-                          // A chosen parent's name isn't a failed search.
-                          ...(!values.person && searchedDetails(values.query)),
-                        },
-                      })
-                    }
+                    onClick={addNewParent}
                   >
                     Add a new parent
                   </Button>

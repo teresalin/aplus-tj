@@ -32,7 +32,7 @@ export default function LinkFields({
         sx={fullRowSx}
         id="relationship"
         name="relationship"
-        label="Parent's relationship to the student"
+        label="Relationship to student"
         value={values.relationship}
         onChange={(e) =>
           onChange({ relationship: e.target.value as ParentRelationship })

@@ -157,7 +157,7 @@ export default function FamilyLinksSection({
                 </Stack>
                 <Typography variant="body2" color="text.secondary">
                   {[
-                    `Relationship: ${link.relationship}`,
+                    `Relationship to student: ${link.relationship}`,
                     link.person.phone,
                     link.person.email,
                   ]
