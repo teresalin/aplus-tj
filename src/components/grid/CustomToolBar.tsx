@@ -6,6 +6,7 @@ import DownloadIcon from "@mui/icons-material/FileDownloadOutlined";
 import FilterListIcon from "@mui/icons-material/FilterList";
 import TableRowsIcon from "@mui/icons-material/TableRowsOutlined";
 import ViewColumnIcon from "@mui/icons-material/ViewColumnOutlined";
+import { useTranslations } from "next-intl";
 import {
   GridToolbarColumnsButton,
   GridToolbarContainer,
@@ -29,6 +30,8 @@ declare module "@mui/x-data-grid" {
 const buttonSx = { color: "text.secondary", minHeight: 36, px: 1.25 };
 
 export default function CustomToolBar({ setButtonEl }: CustomToolbarProps) {
+  const t = useTranslations("Grid");
+
   return (
     <GridToolbarContainer
       sx={{ justifyContent: "space-between", gap: 1, p: 1.5 }}
@@ -43,7 +46,7 @@ export default function CustomToolBar({ setButtonEl }: CustomToolbarProps) {
           ref={setButtonEl}
           slotProps={{
             button: { startIcon: <ViewColumnIcon />, sx: buttonSx },
-            tooltip: { title: "Choose columns" },
+            tooltip: { title: t("chooseColumns") },
           }}
         />
         <GridToolbarFilterButton
@@ -55,13 +58,12 @@ export default function CustomToolBar({ setButtonEl }: CustomToolbarProps) {
         <GridToolbarDensitySelector
           slotProps={{
             button: { startIcon: <TableRowsIcon />, sx: buttonSx },
-            tooltip: { title: "Row height" },
+            tooltip: { title: t("rowHeight") },
           }}
         />
         <GridToolbarExport
           slotProps={{
             button: { startIcon: <DownloadIcon />, sx: buttonSx },
-            tooltip: { title: "Export" },
           }}
         />
       </Box>

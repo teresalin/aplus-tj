@@ -1,0 +1,49 @@
+{
+  "App": {
+    "description": "Cram school management for classes, students, and staff."
+  },
+  "Navigation": {
+    "main": "Main",
+    "teaching": "Teaching",
+    "management": "Management",
+    "dashboard": "Dashboard",
+    "schedule": "Schedule",
+    "sessions": "Sessions",
+    "attendance": "Attendance",
+    "assignments": "Assignments",
+    "classes": "Classes",
+    "people": "People",
+    "students": "Students",
+    "parents": "Parents",
+    "staff": "Staff",
+    "billing": "Billing",
+    "settings": "Settings",
+    "settingsSections": "Settings sections",
+    "general": "General"
+  },
+  "Shell": {
+    "openMenu": "Open menu",
+    "signIn": "Sign in",
+    "signOut": "Sign out",
+    "signedIn": "Signed in",
+    "useDarkMode": "Use dark mode",
+    "useLightMode": "Use light mode",
+    "changeLanguage": "Change language"
+  },
+  "Grid": {
+    "chooseColumns": "Choose columns",
+    "rowHeight": "Row height"
+  },
+  "Loading": {
+    "label": "Loading"
+  },
+  "Error": {
+    "message": "Something went wrong while loading this page.",
+    "retry": "Try again"
+  },
+  "NotFound": {
+    "title": "Page not found",
+    "description": "The page or record you are looking for does not exist.",
+    "goToDashboard": "Go to dashboard"
+  }
+}

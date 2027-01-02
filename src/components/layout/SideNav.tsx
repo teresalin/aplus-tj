@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import AssignmentIcon from "@mui/icons-material/AssignmentOutlined";
 import Avatar from "@mui/material/Avatar";
@@ -26,51 +27,55 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import type { ReactNode } from "react";
 
+import type { Messages } from "@/i18n/messages";
 import Brand from "./Brand";
 import ColorModeButton from "./ColorModeButton";
+import LanguageButton from "./LanguageButton";
 
 export interface SideNavUser {
   name?: string | null;
   email?: string | null;
 }
 
+type NavLabel = keyof Messages["Navigation"];
+
 interface NavItem {
   href: string;
-  label: string;
+  label: NavLabel;
   icon: ReactNode;
   /** Path prefix that marks the item as selected (defaults to `href`). */
   activePrefix?: string;
 }
 
-const navGroups: { label: string; items: NavItem[] }[] = [
+const navGroups: { label: NavLabel; items: NavItem[] }[] = [
   {
-    label: "Teaching",
+    label: "teaching",
     items: [
-      { href: "/dashboard", label: "Dashboard", icon: <HomeIcon /> },
-      { href: "/schedules", label: "Schedule", icon: <CalendarMonthIcon /> },
-      { href: "/sessions", label: "Sessions", icon: <ScheduleIcon /> },
+      { href: "/dashboard", label: "dashboard", icon: <HomeIcon /> },
+      { href: "/schedules", label: "schedule", icon: <CalendarMonthIcon /> },
+      { href: "/sessions", label: "sessions", icon: <ScheduleIcon /> },
       {
         href: "/attendance",
-        label: "Attendance",
+        label: "attendance",
         icon: <EventAvailableIcon />,
       },
-      { href: "/assignments", label: "Assignments", icon: <AssignmentIcon /> },
+      { href: "/assignments", label: "assignments", icon: <AssignmentIcon /> },
     ],
   },
   {
-    label: "Management",
+    label: "management",
     items: [
-      { href: "/classes", label: "Classes", icon: <SchoolIcon /> },
+      { href: "/classes", label: "classes", icon: <SchoolIcon /> },
       {
         href: "/persons/students",
-        label: "People",
+        label: "people",
         icon: <GroupIcon />,
         activePrefix: "/persons",
       },
-      { href: "/billing", label: "Billing", icon: <PaymentsIcon /> },
+      { href: "/billing", label: "billing", icon: <PaymentsIcon /> },
       {
         href: "/settings/general",
-        label: "Settings",
+        label: "settings",
         icon: <SettingsIcon />,
         activePrefix: "/settings",
       },
@@ -94,17 +99,25 @@ export default function SideNav({
   user: SideNavUser;
   onNavigate?: () => void;
 }) {
+  const t = useTranslations("Navigation");
+  const tShell = useTranslations("Shell");
   const pathname = usePathname() ?? "";
-  const displayName = user.name ?? user.email ?? "Signed in";
+  const displayName = user.name ?? user.email ?? tShell("signedIn");
 
   return (
     <Stack sx={{ height: "100%" }}>
-      <Box sx={{ px: 2.5, py: 2.5 }}>
+      <Stack
+        direction="row"
+        alignItems="center"
+        justifyContent="space-between"
+        sx={{ pl: 2.5, pr: 1.5, py: 2.5 }}
+      >
         <Brand href="/dashboard" onClick={onNavigate} />
-      </Box>
+        <LanguageButton />
+      </Stack>
       <Box
         component="nav"
-        aria-label="Main"
+        aria-label={t("main")}
         sx={{ flexGrow: 1, overflowY: "auto", px: 1.5 }}
       >
         {navGroups.map((group) => (
@@ -120,7 +133,7 @@ export default function SideNav({
                   lineHeight: "36px",
                 }}
               >
-                {group.label}
+                {t(group.label)}
               </ListSubheader>
             }
           >
@@ -139,7 +152,7 @@ export default function SideNav({
                     sx={itemSx}
                   >
                     <ListItemIcon>{item.icon}</ListItemIcon>
-                    <ListItemText primary={item.label} />
+                    <ListItemText primary={t(item.label)} />
                   </ListItemButton>
                 </ListItem>
               );
@@ -173,8 +186,8 @@ export default function SideNav({
         </Typography>
         <Box sx={{ display: "flex" }}>
           <ColorModeButton />
-          <Tooltip title="Sign out">
-            <IconButton aria-label="Sign out" href="/api/auth/signout">
+          <Tooltip title={tShell("signOut")}>
+            <IconButton aria-label={tShell("signOut")} href="/api/auth/signout">
               <LogoutIcon />
             </IconButton>
           </Tooltip>

@@ -1,5 +1,16 @@
-import { alpha, createTheme, type PaletteOptions } from "@mui/material/styles";
+import {
+  alpha,
+  createTheme,
+  type PaletteOptions,
+  type ThemeOptions,
+} from "@mui/material/styles";
+import { zhTW } from "@mui/material/locale";
+import { zhTW as gridZhTW } from "@mui/x-data-grid/locales";
+// The date pickers have no zhTW; zhHK is in Traditional Chinese too.
+import { zhHK as pickersZhHK } from "@mui/x-date-pickers/locales";
 import type {} from "@mui/x-data-grid/themeAugmentation";
+
+import type { Locale } from "@/i18n/locale";
 
 export type ColorMode = "light" | "dark";
 
@@ -28,8 +39,14 @@ const palettes: Record<ColorMode, PaletteOptions> = {
   },
 };
 
-function buildTheme(mode: ColorMode) {
-  return createTheme({
+/** Texts built into MUI itself, such as the data grid's. They are English by default. */
+const localeTexts: Record<Locale, object[]> = {
+  en: [],
+  "zh-TW": [zhTW, gridZhTW, pickersZhHK],
+};
+
+export function buildTheme(mode: ColorMode, locale: Locale) {
+  const options: ThemeOptions = {
     palette: { mode, ...palettes[mode] },
     shape: { borderRadius: 10 },
     typography: {
@@ -97,10 +114,6 @@ function buildTheme(mode: ColorMode) {
         },
       },
     },
-  });
+  };
+  return createTheme(options, ...localeTexts[locale]);
 }
-
-export const themes: Record<ColorMode, ReturnType<typeof buildTheme>> = {
-  light: buildTheme("light"),
-  dark: buildTheme("dark"),
-};

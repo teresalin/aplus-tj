@@ -21,11 +21,13 @@ A Plus keeps that information in one database behind a staff-only web interface:
 - **Attendance**: a weekly grid per class showing who was present or absent at each session, with week-by-week navigation; each session also has a page listing who attended and who was absent, where an admin or the session's teacher records it once the session starts.
 - **Assignments**: create, edit, and delete homework for a class, and switch between all, upcoming, and past-due assignments.
 - **Settings**: add grade levels and staff roles.
+- **Languages**: switch between English and Traditional Chinese on any page; the choice is kept for the next visit.
 - **Secure staff access**: staff sign in with their Google account; access and edit rights come from each person's role.
 
 **Still in progress:**
 
 - Billing pages are placeholders.
+- Only the navigation, the page frame, and the built-in texts of tables and date pickers are translated. Page contents are still in English.
 
 There is no public demo deployment or screenshots in the repository yet.
 
@@ -67,6 +69,7 @@ flowchart LR
 - **Server/client boundary.** Database code is marked `server-only`, so it can't end up in the browser bundle, and pages pass plain data down to small client components.
 - **Types derived from queries.** Prisma `include`/`select` configs double as the source of domain types (`Prisma.ClassGetPayload<…>`), so the UI's types always match what the query returns. TypeScript runs in `strict` mode.
 - **Date handling.** Date-only fields (birthdays, due dates) are stored as UTC midnight and formatted in UTC, and date pickers convert to `YYYY-MM-DD` without timezone shifts. Sessions are moments in time, and `SCHOOL_TIMEZONE` decides which day they are on. The tests run in the Asia/Taipei timezone, where a naive conversion would move dates back a day.
+- **Languages.** [next-intl](https://next-intl.dev) reads the texts from `src/i18n/messages`, one file per language. A cookie holds the choice, so addresses are the same in every language. A missing translation fails the type check.
 - **Reusable UI:**
   - `FormDialog` keeps its form state inside the dialog, so every opening starts fresh, and it blocks double submits.
   - `ConfirmDialog` handles destructive actions.
@@ -90,6 +93,7 @@ src/
     components/        Client UI for the domain
   components/          Shared UI (FormDialog, ConfirmDialog, DataGrid, layout, navigation)
   hooks/               Shared client hooks (API mutations, pending-action guard)
+  i18n/                Languages and translated texts
   lib/                 Auth, API error handling, validation and date helpers, Prisma client
   proxy.ts             Sign-in and role gate for pages and API
 prisma/                Database schema and migrations

@@ -1,12 +1,15 @@
-import LinkTabs from "@/components/navigation/LinkTabs";
+import { useTranslations } from "next-intl";
 
-const personTabs = [
-  { label: "Students", href: "/persons/students" },
-  { label: "Parents", href: "/persons/parents" },
-  { label: "Staff", href: "/persons/staffs" },
-];
+import LinkTabs from "@/components/navigation/LinkTabs";
 
 /** Navigation between the students, parents, and staff lists. */
 export default function PersonsTabs() {
-  return <LinkTabs tabs={personTabs} ariaLabel="People" />;
+  const t = useTranslations("Navigation");
+  const tabs = [
+    { label: t("students"), href: "/persons/students" },
+    { label: t("parents"), href: "/persons/parents" },
+    { label: t("staff"), href: "/persons/staffs" },
+  ];
+
+  return <LinkTabs tabs={tabs} ariaLabel={t("people")} />;
 }

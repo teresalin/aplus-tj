@@ -2,6 +2,7 @@
 
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
+import { useTranslations } from "next-intl";
 import React from "react";
 
 export default function ErrorPage({
@@ -11,6 +12,8 @@ export default function ErrorPage({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const t = useTranslations("Error");
+
   React.useEffect(() => {
     console.error(error);
   }, [error]);
@@ -20,11 +23,11 @@ export default function ErrorPage({
       severity="error"
       action={
         <Button color="inherit" size="small" onClick={reset}>
-          Try again
+          {t("retry")}
         </Button>
       }
     >
-      Something went wrong while loading this page.
+      {t("message")}
     </Alert>
   );
 }

@@ -1,0 +1,49 @@
+{
+  "App": {
+    "description": "補習班的班級、學生與教職員管理系統。"
+  },
+  "Navigation": {
+    "main": "主選單",
+    "teaching": "教學",
+    "management": "管理",
+    "dashboard": "總覽",
+    "schedule": "課表",
+    "sessions": "課堂",
+    "attendance": "出缺勤",
+    "assignments": "作業",
+    "classes": "班級",
+    "people": "人員",
+    "students": "學生",
+    "parents": "家長",
+    "staff": "教職員",
+    "billing": "帳務",
+    "settings": "設定",
+    "settingsSections": "設定分類",
+    "general": "一般"
+  },
+  "Shell": {
+    "openMenu": "開啟選單",
+    "signIn": "登入",
+    "signOut": "登出",
+    "signedIn": "已登入",
+    "useDarkMode": "使用深色模式",
+    "useLightMode": "使用淺色模式",
+    "changeLanguage": "變更語言"
+  },
+  "Grid": {
+    "chooseColumns": "選擇欄位",
+    "rowHeight": "列高"
+  },
+  "Loading": {
+    "label": "載入中"
+  },
+  "Error": {
+    "message": "載入此頁面時發生錯誤。",
+    "retry": "重試"
+  },
+  "NotFound": {
+    "title": "找不到頁面",
+    "description": "您要找的頁面或資料不存在。",
+    "goToDashboard": "前往總覽"
+  }
+}

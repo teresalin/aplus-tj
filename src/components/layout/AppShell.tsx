@@ -7,11 +7,13 @@ import IconButton from "@mui/material/IconButton";
 import MenuIcon from "@mui/icons-material/Menu";
 import type { Theme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
+import { useTranslations } from "next-intl";
 import { useState, type ReactNode } from "react";
 
 import Brand from "./Brand";
 import ColorModeButton from "./ColorModeButton";
 import { DRAWER_WIDTH } from "./constants";
+import LanguageButton from "./LanguageButton";
 import SideNav, { type SideNavUser } from "./SideNav";
 
 const topBarSx = {
@@ -38,6 +40,7 @@ export default function AppShell({
   user: SideNavUser | null;
   children: ReactNode;
 }) {
+  const t = useTranslations("Shell");
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
 
@@ -80,7 +83,7 @@ export default function AppShell({
         >
           {user && (
             <IconButton
-              aria-label="Open menu"
+              aria-label={t("openMenu")}
               edge="start"
               onClick={() => setMenuOpen(true)}
             >
@@ -89,8 +92,9 @@ export default function AppShell({
           )}
           <Brand href={user ? "/dashboard" : "/"} />
           <Box sx={{ flexGrow: 1 }} />
+          <LanguageButton />
           <ColorModeButton />
-          {!user && <Button href="/api/auth/signin">Sign in</Button>}
+          {!user && <Button href="/api/auth/signin">{t("signIn")}</Button>}
         </Box>
         <Box
           component="main"

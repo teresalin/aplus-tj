@@ -1,3 +1,4 @@
+import { NextIntlClientProvider } from "next-intl";
 import { renderToStaticMarkup as render } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ColorMode } from "@/styles/theme";
@@ -28,9 +29,11 @@ describe("toggleColorMode", () => {
       return null;
     };
     render(
-      <AppProviders initialMode={from}>
-        <Probe />
-      </AppProviders>,
+      <NextIntlClientProvider locale="en">
+        <AppProviders initialMode={from}>
+          <Probe />
+        </AppProviders>
+      </NextIntlClientProvider>,
     );
     const document = { cookie: "" };
     vi.stubGlobal("document", document);
