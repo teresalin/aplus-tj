@@ -3,7 +3,9 @@ new Intl.DateTimeFormat("en", {
   timeZone: process.env.SCHOOL_TIMEZONE || undefined,
 });
 
-module.exports = {
+const withNextIntl = require("next-intl/plugin")();
+
+module.exports = withNextIntl({
   watchOptions: { pollIntervalMs: 800 },
   // Browsers need it too. The build fixes its value, so both sides agree.
   env: { SCHOOL_TIMEZONE: process.env.SCHOOL_TIMEZONE || "" },
@@ -13,4 +15,4 @@ module.exports = {
   // Keep `next dev` from adding its own sections to AGENTS.md.
   agentRules: false,
   experimental: { agentUpgrade: false },
-};
+});
