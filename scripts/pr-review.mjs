@@ -162,8 +162,8 @@ export function report({
     open = true;
     lines.push(`CONFLICT with ${pr.base.ref}`);
   }
-  // main only accepts a branch that has all of it.
-  if (pr.mergeable_state === "behind") {
+  // GitHub says this only where the target branch insists on being up to date.
+  if (pr.mergeable_state === "behind" && !pr.merged) {
     open = true;
     lines.push(
       `BEHIND ${pr.base.ref}: merge it into this branch, run the checks and push. GitHub refuses the pull request until then.`,

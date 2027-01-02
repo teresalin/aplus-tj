@@ -90,6 +90,12 @@ it("is clean only when reviewed, passing and mergeable", () => {
   }
 });
 
+it("doesn't call a merged pull request behind", () => {
+  const pr = { merged: true, mergeable_state: "behind", base: { ref: "main" } };
+  expect(run({ pr })).toContain("MERGED");
+  expect(run({ pr })).not.toContain("BEHIND");
+});
+
 it("isn't clean when a passing check wasn't a full review", () => {
   const ci = check("checks", "success");
   const output = run({ checks: [reviewed[1], ci], reviews: [full("old")] });
