@@ -1,7 +1,26 @@
 import "server-only";
+import type { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { parentIncludes } from "./types";
 import type { CreateParentDTO, UpdateParentDTO } from "./schema";
+
+/** A new parent, for creating one alone or together with a student link. */
+export function toParentCreateInput(data: CreateParentDTO) {
+  return {
+    person: {
+      create: {
+        name: data.name,
+        preferredName: data.preferredName,
+        gender: data.gender,
+        phone: data.phone,
+        email: data.email,
+        dateOfBirth: data.dateOfBirth,
+        notes: data.notes,
+        active: true,
+      },
+    },
+  } satisfies Prisma.ParentCreateInput;
+}
 
 export class ParentService {
   async getById(id: string) {
@@ -20,20 +39,7 @@ export class ParentService {
 
   async create(data: CreateParentDTO) {
     return await prisma.parent.create({
-      data: {
-        person: {
-          create: {
-            name: data.name,
-            preferredName: data.preferredName,
-            gender: data.gender,
-            phone: data.phone,
-            email: data.email,
-            dateOfBirth: data.dateOfBirth,
-            notes: data.notes,
-            active: true,
-          },
-        },
-      },
+      data: toParentCreateInput(data),
       include: parentIncludes.full,
     });
   }

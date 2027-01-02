@@ -24,6 +24,16 @@ enum SessionStatus {
   @@map("session_status")
 }
 
+enum ParentRelationship {
+  Mother
+  Father
+  Grandparent
+  Guardian
+  Other
+
+  @@map("parent_relationship")
+}
+
 enum day_of_week {
   Monday
   Tuesday
@@ -93,9 +103,30 @@ model Parent {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
 
-  person Person @relation(fields: [id], references: [id])
+  person   Person          @relation(fields: [id], references: [id])
+  students StudentParent[]
 
   @@map("parent")
+}
+
+// A parent's link to a student. Siblings share parents, so a parent can have
+// several. The migration also has a partial unique index, which Prisma can't
+// express: one billing contact per student.
+model StudentParent {
+  id             String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  studentId      String             @map("student_id") @db.Uuid // ← FK to Student.id
+  parentId       String             @map("parent_id") @db.Uuid // ← FK to Parent.id
+  relationship   ParentRelationship
+  billingContact Boolean            @default(false) @map("billing_contact")
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @default(now()) @updatedAt @map("updated_at")
+
+  student Student @relation(fields: [studentId], references: [id])
+  parent  Parent  @relation(fields: [parentId], references: [id])
+
+  @@unique([studentId, parentId])
+  @@index([parentId])
+  @@map("student_parent")
 }
 
 model Grade {
@@ -126,6 +157,7 @@ model Student {
 
   attendances    Attendance[]
   classStudents  ClassStudent[]
+  parents        StudentParent[]
   billingRecords StudentBillingRecord[]
   paymentMethods StudentPaymentMethod[]
 
