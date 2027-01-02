@@ -1,0 +1,31 @@
+# The staging site, a free Render web service. The README explains the setup.
+services:
+  - type: web
+    name: aplus-tj-staging
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    autoDeployTrigger: checksPass
+    # The free plan has no pre-deploy step, so the build runs the migrations.
+    # If one fails, the old version stays online.
+    buildCommand: npm ci --include=dev && npm run build && npx prisma migrate deploy
+    # Render knows the site's address only once the service exists.
+    startCommand: NEXTAUTH_URL="${NEXTAUTH_URL:-$RENDER_EXTERNAL_URL}" npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: SCHOOL_TIMEZONE
+        value: Asia/Taipei
+      - key: NEXTAUTH_SECRET
+        generateValue: true
+      # Render asks for these once. They never belong in this file.
+      - key: DATABASE_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: AUTH_ADMIN_EMAILS
+        sync: false

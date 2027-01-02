@@ -27,7 +27,7 @@ A Plus keeps that information in one database behind a staff-only web interface:
 
 - Billing pages are placeholders.
 
-There is no public demo deployment or screenshots in the repository yet.
+There is no public demo or screenshots in the repository yet.
 
 ## Technical overview
 
@@ -146,6 +146,17 @@ npm start            # Serve the production build
 ```
 
 GitHub Actions runs the type check, lint, tests, and build on every push to `main` and on pull requests.
+
+### Staging site
+
+[`render.yaml`](render.yaml) describes a free staging site for a handful of testers: the app on [Render](https://render.com) and its database on [Neon](https://neon.com), both in Singapore. Use made-up people only, because the free plans have no real backups. To set it up:
+
+1. **Neon:** create a project in the AWS Singapore region and copy its connection string with connection pooling turned off.
+2. **Google:** in the [Cloud Console](https://console.cloud.google.com/apis/credentials), create an OAuth client of the type "Web application". Leave the consent screen in "Testing" and list each tester under "Test users", so nobody else can sign in.
+3. **Render:** choose New > Blueprint and select this repository. Enter the connection string, the Google client ID and secret, and your own email as the admin. Don't add a payment card.
+4. **Google again:** add `https://<your-site>.onrender.com/api/auth/callback/google` to the client's redirect URIs, with the address that Render shows.
+
+Each change on `main` goes online after its checks pass and its migrations have run. The site sleeps after 15 minutes without visitors, and the next visit takes about a minute.
 
 ### Agent review
 
