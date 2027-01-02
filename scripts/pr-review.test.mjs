@@ -74,6 +74,13 @@ it("is clean only when reviewed, passing and mergeable", () => {
     { checks: [...reviewed, check("checks", "failure")] },
     { pr: { mergeable: false, base: { ref: "main" } } },
     { pr: { mergeable: null, merged: false, base: { ref: "main" } } },
+    {
+      pr: {
+        mergeable: true,
+        mergeable_state: "behind",
+        base: { ref: "main" },
+      },
+    },
     { checks: reviewed },
     { checks: [...reviewed, check("checks", null, "in_progress")] },
     { checks: [...reviewed, check("checks", "skipped")] },
@@ -81,6 +88,23 @@ it("is clean only when reviewed, passing and mergeable", () => {
   ]) {
     expect(run(problem)).not.toContain("CLEAN");
   }
+});
+
+it("says what to do when an unmerged pull request is behind", () => {
+  const behind = (merged) =>
+    run({
+      pr: {
+        merged,
+        mergeable: true,
+        mergeable_state: "behind",
+        base: { ref: "main" },
+      },
+    });
+  expect(behind(false)).toContain(
+    "BEHIND main: merge it into this branch, run the checks and push.",
+  );
+  expect(behind(true)).toContain("MERGED");
+  expect(behind(true)).not.toContain("BEHIND");
 });
 
 it("isn't clean when a passing check wasn't a full review", () => {
