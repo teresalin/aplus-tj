@@ -69,6 +69,7 @@ describe("PATCH /api/persons/parents/:parentId", () => {
   it.each([
     ["a blank email", { email: "" }],
     ["a blank name", { name: " " }],
+    ["a blank phone number", { phone: " " }],
     ["a birth date in the future", { dateOfBirth: daysFromNow(2) }],
     ["a birth date with a time", { dateOfBirth: "2000-01-01T00:00:00+08:00" }],
   ])("rejects %s", async (_name, body) => {
