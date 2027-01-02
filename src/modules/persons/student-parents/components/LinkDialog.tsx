@@ -125,11 +125,14 @@ export default function LinkDialog({
                   sx={fullRowSx}
                   options={options}
                   value={values.person}
-                  onChange={(_event, person) => change({ person })}
-                  // Leaving the field clears it, but the search is still
-                  // needed to start a new parent.
+                  onChange={(_event, person) =>
+                    change({ person, query: person?.name ?? "" })
+                  }
+                  inputValue={values.query}
+                  // Edited text no longer names the chosen person. Resets are
+                  // ignored, so a search stays when the field loses focus.
                   onInputChange={(_event, query, reason) => {
-                    if (reason !== "reset") change({ query });
+                    if (reason !== "reset") change({ query, person: null });
                   }}
                   getOptionLabel={(person) => person.name}
                   isOptionEqualToValue={(option, value) =>
