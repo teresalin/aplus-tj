@@ -8,7 +8,8 @@ import MenuItem from "@mui/material/MenuItem";
 import TextField from "@mui/material/TextField";
 
 import FormSection, { fullRowSx } from "@/components/FormSection";
-import { fromPickerDate } from "@/lib/dates";
+import { fromPickerDate, toPickerDate } from "@/lib/dates";
+import type { Parent } from "@/modules/persons/parents";
 
 export interface ParentFormValues {
   name: string;
@@ -30,9 +31,34 @@ export const emptyParentFormValues: ParentFormValues = {
   phone: "",
 };
 
+export function toParentFormValues({ person }: Parent): ParentFormValues {
+  return {
+    name: person.name,
+    preferredName: person.preferredName ?? "",
+    gender: person.gender ?? "",
+    dateOfBirth: toPickerDate(person.dateOfBirth),
+    notes: person.notes ?? "",
+    email: person.email ?? "",
+    phone: person.phone ?? "",
+  };
+}
+
 /** Request body for creating a parent. */
 export function toParentPayload(values: ParentFormValues) {
   return { ...values, dateOfBirth: fromPickerDate(values.dateOfBirth) };
+}
+
+/** Request body for an update: only what changed, so it can't undo someone else's edit. */
+export function toParentChanges(
+  parent: Parent,
+  values: ParentFormValues,
+): Partial<ReturnType<typeof toParentPayload>> {
+  const before = toParentPayload(toParentFormValues(parent));
+  return Object.fromEntries(
+    Object.entries(toParentPayload(values)).filter(
+      ([field, value]) => value !== before[field as keyof typeof before],
+    ),
+  );
 }
 
 export interface IParentFormFieldsProps {

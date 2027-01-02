@@ -23,7 +23,7 @@ import StaffFormFields, {
   type StaffFormValues,
 } from "./StaffFormFields";
 
-const columns = personColumns<StaffSummary>(staffStatus);
+const columns = personColumns<StaffSummary>("/persons/staffs", staffStatus);
 
 export default function StaffsDashboard({
   staffs,

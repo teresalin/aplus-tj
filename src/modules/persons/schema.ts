@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { dateField, optionalDateField } from "@/lib/validation";
+import { optionalDateField } from "@/lib/validation";
 
 // ========================================
 // SHARED VALIDATORS (used across modules)
@@ -20,10 +20,11 @@ export const validators = {
   ),
   phone: z.string().trim().optional(),
   // Compared at validation time (not module load) so long-running servers stay correct.
-  pastDate: dateField.refine(
-    (date) => date <= new Date(),
-    "Date cannot be in the future",
-  ),
+  // Date-only: a time or offset could store the day before.
+  pastDate: z.iso
+    .date("Use a date in YYYY-MM-DD format")
+    .transform((value) => new Date(value))
+    .refine((date) => date <= new Date(), "Date cannot be in the future"),
   /** Optional date that may be cleared by sending `null`. */
   optionalDate: optionalDateField,
   uuid: z.string().uuid(),

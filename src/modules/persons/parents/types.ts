@@ -28,6 +28,10 @@ export const parentIncludes = {
 // ========================================
 // DOMAIN TYPES
 // ========================================
+export type Parent = Prisma.ParentGetPayload<{
+  include: typeof parentIncludes.full;
+}>;
+
 export type ParentSummary = Prisma.ParentGetPayload<{
   include: typeof parentIncludes.summary;
 }>;

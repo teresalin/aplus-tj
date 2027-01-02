@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import AddIcon from "@mui/icons-material/Add";
 import Button from "@mui/material/Button";
 import React from "react";
@@ -21,13 +22,14 @@ import ParentFormFields, {
   type ParentFormValues,
 } from "./ParentFormFields";
 
-const columns = personColumns<ParentSummary>();
+const columns = personColumns<ParentSummary>("/persons/parents");
 
 export default function ParentsDashboard({
   parents,
 }: {
   parents: ParentSummary[];
 }) {
+  const router = useRouter();
   const mutate = useApiMutation();
   const [isCreateDialogOpen, setIsCreateDialogOpen] = React.useState(false);
 
@@ -60,6 +62,9 @@ export default function ParentsDashboard({
       <BaseDataGrid
         data={parents}
         columns={columns}
+        onRowClick={(params) =>
+          router.push(`/persons/parents/${params.id}/details`)
+        }
         getTogglableColumns={getTogglablePersonColumns}
         initialColumnVisibilityModel={personColumnVisibility}
       />

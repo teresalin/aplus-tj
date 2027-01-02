@@ -24,6 +24,15 @@ describe("PersonHeader", () => {
     ).toContain(">Teacher<");
   });
 
+  it("shows a status only when given", () => {
+    expect(
+      render(<PersonHeader person={person} status={null} />),
+    ).not.toContain("MuiChip");
+    expect(
+      render(<PersonHeader person={person} status="Enrolled" />),
+    ).toContain("Enrolled");
+  });
+
   it("shows contact details only when known", () => {
     const html = render(<PersonHeader status="Enrolled" person={person} />);
     expect(html).toContain("2015-01-10");

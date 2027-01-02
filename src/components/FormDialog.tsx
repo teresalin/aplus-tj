@@ -35,8 +35,8 @@ export function closeIfCurrent<T>(current: T | null, finished: T | null) {
 
 /**
  * A dialog wrapping a form with Cancel/Save actions. The form's state lives
- * inside the dialog content, which MUI unmounts while the dialog is closed, so
- * every opening starts fresh from `initialValues` and no reset logic is needed.
+ * inside the dialog content, which is mounted again for every opening, so each
+ * starts fresh from `initialValues`.
  */
 export default function FormDialog<V>({
   open,
@@ -44,6 +44,13 @@ export default function FormDialog<V>({
   ...contentProps
 }: FormDialogProps<V>) {
   const titleId = React.useId();
+  // Counts openings: reopened while it still animates out, MUI keeps the content.
+  const [openings, setOpenings] = React.useState(0);
+  const [wasOpen, setWasOpen] = React.useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setOpenings(openings + 1);
+  }
 
   return (
     <Dialog
@@ -54,6 +61,7 @@ export default function FormDialog<V>({
       fullWidth
     >
       <FormDialogContent
+        key={openings}
         titleId={titleId}
         onClose={onClose}
         {...contentProps}
