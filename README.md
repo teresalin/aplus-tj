@@ -31,14 +31,14 @@ There is no public demo deployment or screenshots in the repository yet.
 
 ## Technical overview
 
-| Area           | Technology                                                                                                                    |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Frontend       | Next.js 16 (App Router), React 19, TypeScript (strict), MUI 5, MUI X Data Grid and Date Pickers, react-big-calendar, Day.js   |
-| Backend        | Next.js Server Components for reads, Route Handlers for writes, zod validation                                                |
-| Database       | PostgreSQL with Prisma ORM (schema and migrations in `prisma/`)                                                               |
-| Authentication | NextAuth.js with Google OAuth and JWT sessions; roles assigned from environment allowlists                                    |
-| Infrastructure | Dockerfile and Docker Compose (PostgreSQL 15 + app), GitHub Actions CI                                                        |
-| Testing        | Vitest                                                                                                                        |
+| Area           | Technology                                                                                                                  |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Frontend       | Next.js 16 (App Router), React 19, TypeScript (strict), MUI 5, MUI X Data Grid and Date Pickers, react-big-calendar, Day.js |
+| Backend        | Next.js Server Components for reads, Route Handlers for writes, zod validation                                              |
+| Database       | PostgreSQL with Prisma ORM (schema and migrations in `prisma/`)                                                             |
+| Authentication | NextAuth.js with Google OAuth and JWT sessions; roles assigned from environment allowlists                                  |
+| Infrastructure | Dockerfile and Docker Compose (PostgreSQL 15 + app), GitHub Actions CI                                                      |
+| Testing        | Vitest                                                                                                                      |
 
 ## Architecture
 
@@ -152,11 +152,11 @@ GitHub Actions runs the type check, lint, tests, and build on every push to `mai
 Claude and Codex write pull requests; [CodeRabbit](https://docs.coderabbit.ai) and [Sourcery](https://docs.sourcery.ai), which write none of the code, review them. So no agent reviews its own work.
 
 1. Open a pull request. If a reviewer doesn't start by itself, comment `@coderabbitai review` or `@sourcery-ai review`.
-2. The agent that pushed waits for the reviews, fixes what they find and pushes again until they are clean. [`AGENTS.md`](AGENTS.md) tells it how, so this works on any machine. It also holds the review guidelines, and has the agent show you Sourcery's assessment when Sourcery asks for a person.
+2. The agent that pushed waits for the reviews, fixes what they find and pushes again until they are clean. [`AGENTS.md`](AGENTS.md) tells it how, so this works on any machine. It also holds the review guidelines, and has the agent show you Sourcery's assessment when Sourcery still asks for a person after the fixes.
 3. When CodeRabbit approves, [`merge-approved.yml`](.github/workflows/merge-approved.yml) runs CI again, waits for Sourcery and merges. When CodeRabbit can't review, a full review from Sourcery starts the same steps. At least one reviewer must have reviewed the whole pull request, up to its latest commit. If CodeRabbit is out of credit, that takes a full review from Sourcery, which `@sourcery-ai review` starts; its automatic check after a push isn't one. To prevent merging, leave the pull request as a draft.
-4. When `main` changes, [`update-prs.yml`](.github/workflows/update-prs.yml) merges it into every open pull request that targets it from a branch in this repository, and runs CI, and the reviewers look at the result. A conflict has to be fixed by hand. CodeRabbit doesn't approve again after such an update, so a pull request that was already approved then needs a person to merge it.
+4. When `main` changes, [`update-prs.yml`](.github/workflows/update-prs.yml) merges it into every open pull request that targets it from a branch in this repository, and runs CI, and the reviewers look at the result. A conflict has to be fixed by hand. CodeRabbit doesn't approve again after such an update, so its approval still counts if nothing but `main` was added since. That is checked by doing the merge again and comparing the files.
 
-While neither reviewer has reviewed all of it, up to the latest commit, it waits: ask for a full review as in step 1. When it leaves the merge to a person, its check stays green and its run says why; a red check means that something really failed. A person has to merge when a reviewer's check failed, when Sourcery says it needs a human reviewer, when a review thread is still open, when the pull request changes `.github/` or the reviewers' instructions, when a reviewer wrote some of its commits, when CodeRabbit first asked for changes on the same commit it approved, when its target branch was changed, or when someone without access to the repository commented on it. The same goes if the target branch or the pull request gets new commits while CI runs, or if CodeRabbit's approval is withdrawn. Pull requests from forks are never merged automatically.
+While neither reviewer has reviewed all of it, up to the latest commit, it waits: ask for a full review as in step 1. When `main` changes while CI runs, it tries again after step 4. An agent can also start it again with `gh workflow run merge-approved.yml --ref <branch>`, for example once the last thread is closed; every rule still applies. When it leaves the merge to a person, its check stays green and its run says why; a red check means that something really failed. A person has to merge when a reviewer's check failed, when Sourcery's latest assessment says it needs a human reviewer ([`SOURCERY.md`](SOURCERY.md) says when it should), when a review thread is still open, when the pull request changes `.github/` or the reviewers' instructions, when a reviewer wrote some of its commits, when CodeRabbit asked for changes on the commit it approved, or after approving, and didn't close those findings itself, when its target branch was changed, or when someone without access to the repository commented on it. The same goes if CodeRabbit's approval is withdrawn. Pull requests from forks are never merged automatically.
 
 ## Engineering decisions
 

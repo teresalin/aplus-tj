@@ -5,10 +5,8 @@ name: Update pull requests
 on:
   push:
     branches: [main]
-  # A merge by merge-approved.yml uses GITHUB_TOKEN, which starts no push event.
-  workflow_run:
-    workflows: [Merge approved]
-    types: [completed]
+  # merge-approved.yml starts this, because its merges start no push event.
+  workflow_dispatch:
 
 permissions: {}
 
@@ -26,6 +24,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
     steps:
       - run: |
+          # A push with GITHUB_TOKEN doesn't start any workflow by itself.
           branches=$(gh api --paginate "repos/$GH_REPO/pulls?state=open&base=main" --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | "\(.head.sha) \(.head.ref)"')
           failed=0
           while read -r sha branch; do
@@ -34,14 +33,15 @@ jobs:
               if [ -n "$answer" ]; then
                 echo "$branch now has main."
               else
-                # An earlier run may have updated it but failed to start CI.
+                # An earlier run may have updated it but failed to start these.
                 # merge-approved.yml can leave a skipped run with the same name.
                 runs=$(gh api "repos/$GH_REPO/commits/$sha/check-runs?check_name=checks" --jq '[.check_runs[] | select(.conclusion != "skipped")] | length') ||
                   { echo "::error::Couldn't read the checks of $branch."; failed=1; continue; }
                 [ "$runs" = 0 ] || { echo "$branch is up to date."; continue; }
               fi
-              # A push with GITHUB_TOKEN doesn't start CI by itself.
-              gh workflow run ci.yml --ref "$branch" || failed=1
+              # It may have been approved before. CI comes second: without it, the
+              # next run tries both again.
+              { gh workflow run merge-approved.yml --ref "$branch" && gh workflow run ci.yml --ref "$branch"; } || failed=1
             elif [[ $answer == *"Merge conflict"* ]]; then
               echo "::warning::$branch conflicts with main. Merge main into it by hand."
             else
