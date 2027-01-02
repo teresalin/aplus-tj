@@ -31,6 +31,7 @@ export default async function ParentDetailsPage({
       <Stack spacing={2}>
         <PersonHeader
           person={parent.person}
+          status={null}
           subtitle={parent.person.preferredName}
           action={user.role === "admin" && <EditParentButton parent={parent} />}
         />

@@ -26,8 +26,8 @@ export function PersonHeader({
   action,
 }: {
   person: Pick<Person, "name" | "gender" | "email" | "phone" | "dateOfBirth">;
-  /** Left out for parents, who have none. */
-  status?: Status;
+  /** `null` for parents, who have none. */
+  status: Status | null;
   subtitle?: ReactNode;
   action?: ReactNode;
 }) {

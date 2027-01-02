@@ -28,9 +28,11 @@ it("shows a parent to all staff, and Edit only to admins", async () => {
   const pageFor = async (role: string) => {
     mocks.requirePageAccess.mockResolvedValue({ user: { role } });
     const parentId = "0b0f5f5e-6c0a-4b56-9d2f-0d8f5b0c1a11";
-    return render(
+    const html = render(
       await ParentDetailsPage({ params: Promise.resolve({ parentId }) }),
     );
+    expect(mocks.getById).toHaveBeenLastCalledWith(parentId);
+    return html;
   };
 
   expect(await pageFor("admin")).toContain("Edit");

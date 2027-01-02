@@ -25,7 +25,9 @@ describe("PersonHeader", () => {
   });
 
   it("shows a status only when given", () => {
-    expect(render(<PersonHeader person={person} />)).not.toContain("MuiChip");
+    expect(
+      render(<PersonHeader person={person} status={null} />),
+    ).not.toContain("MuiChip");
     expect(
       render(<PersonHeader person={person} status="Enrolled" />),
     ).toContain("Enrolled");
