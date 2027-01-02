@@ -21,6 +21,7 @@ A Plus keeps that information in one database behind a staff-only web interface:
 - **Attendance**: a weekly grid per class showing who was present or absent at each session, with week-by-week navigation; each session also has a page listing who attended and who was absent, where an admin or the session's teacher records it once the session starts.
 - **Assignments**: create, edit, and delete homework for a class, and switch between all, upcoming, and past-due assignments.
 - **Settings**: add grade levels and staff roles.
+- **Public landing pages** in ten languages, ready for search engines.
 - **Secure staff access**: staff sign in with their Google account; access and edit rights come from each person's role.
 
 **Still in progress:**
@@ -157,6 +158,17 @@ GitHub Actions runs the type check, lint, tests, and build on every push to `mai
 4. **Google again:** add `https://<your-site>.onrender.com/api/auth/callback/google` to the client's redirect URIs, with the address that Render shows.
 
 Each change on `main` goes online after its checks pass and its migrations have run. For a minute the old version runs on the new database, so it can show errors during an update. If a migration fails, its changes are rolled back, and later updates wait until it is [marked as resolved](https://www.prisma.io/docs/orm/prisma-migrate/workflows/patching-and-hotfixing). The site sleeps after 15 minutes without visitors, and the next visit takes about a minute.
+
+### Landing pages and search engines
+
+The public landing page exists once per language: English at `/`, the others at addresses such as `/zh-TW` and `/ja`. The texts are in `src/modules/landing/content`, one file per language, and use the words that school owners there search for. They name only features that work, so update all of them when a planned feature is ready. To add a language, add its file and one entry in `languages.ts`; the addresses, sitemap and links between languages follow.
+
+Two optional settings:
+
+- `SITE_URL`: the public address, such as `https://example.com`. Search engines are asked to stay away until it is set, so leave it empty on the staging site.
+- `CONTACT_EMAIL`: shows a "Request early access" button that writes to this address. Everyone can see it.
+
+After setting `SITE_URL`, submit `<SITE_URL>/sitemap.xml` in Google Search Console and Bing Webmaster Tools, and in Naver Search Advisor for Korea. Bing matters in Japan and Taiwan.
 
 ### Agent review
 
