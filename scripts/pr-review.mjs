@@ -162,6 +162,13 @@ export function report({
     open = true;
     lines.push(`CONFLICT with ${pr.base.ref}`);
   }
+  // main only accepts a branch that has all of it.
+  if (pr.mergeable_state === "behind") {
+    open = true;
+    lines.push(
+      `BEHIND ${pr.base.ref}: merge it into this branch, run the checks and push. GitHub refuses the pull request until then.`,
+    );
+  }
   if (pr.mergeable === null && !pr.merged) {
     open = true;
     lines.push("STILL WAITING for GitHub to check for conflicts.");

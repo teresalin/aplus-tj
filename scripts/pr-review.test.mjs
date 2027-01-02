@@ -74,6 +74,13 @@ it("is clean only when reviewed, passing and mergeable", () => {
     { checks: [...reviewed, check("checks", "failure")] },
     { pr: { mergeable: false, base: { ref: "main" } } },
     { pr: { mergeable: null, merged: false, base: { ref: "main" } } },
+    {
+      pr: {
+        mergeable: true,
+        mergeable_state: "behind",
+        base: { ref: "main" },
+      },
+    },
     { checks: reviewed },
     { checks: [...reviewed, check("checks", null, "in_progress")] },
     { checks: [...reviewed, check("checks", "skipped")] },
