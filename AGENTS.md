@@ -27,9 +27,13 @@ This applies to every agent, on every machine. Whenever you open a pull request 
    That closes the finding's thread if a bot opened it, and the pull request merges only when every thread is closed. People close their own threads, so tell the user about those. Never add the line for a finding you didn't fix. Reply to it in its thread instead, with the reason it is wrong or left out. CodeRabbit closes the thread itself if it agrees. Sourcery only answers, so close its thread yourself, but only after its answer there clearly withdraws the finding. Otherwise leave the thread open.
 
 5. When nothing is left to fix, give the pull request a fair chance to merge by itself. Do each of these at most once per commit, only if it applies. After doing one, go back to step 1. When none is left to do, go on to step 6:
+
    - Sourcery asked for a person on an earlier commit: comment `@sourcery-ai review`, so that it assesses the fixed code.
    - CodeRabbit finished without approving, and every thread is closed: comment `@coderabbitai full review`. Never ask it to approve.
-   - Everything is approved, but the merge stopped for a reason that is gone, such as a thread that was open then: run `gh workflow run merge-approved.yml --ref <branch>`. It checks everything again, and merges only if nothing is in the way.
+   - CodeRabbit approved it, or Sourcery stands in for it with a full review of this commit, but the merge stopped for a reason that is gone, such as a thread that was open then: run `gh workflow run merge-approved.yml --ref <branch>`. It checks everything again, and merges only if nothing is in the way.
+
+   A review you asked for takes a few minutes, and until it is done the script shows the old one. Run it again until it shows the new one. If that hasn't started after 15 minutes, tell the user instead of reporting the old one as new.
+
 6. Tell the user what you fixed, what you left and why, and whether they need to do anything. The user should never have to open GitHub to read a review. If Sourcery wants a person, put this in your reply, in plain words:
    - what Sourcery's assessment says, including the risk it names;
    - every finding that is still open: what it is, how serious, and whether you agree after checking the code;

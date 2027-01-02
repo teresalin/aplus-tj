@@ -112,46 +112,51 @@ it("says when the only review isn't an approval", () => {
   expect(run(older)).not.toContain(reason);
 });
 
-it("keeps an approval only if nothing but main was added", () => {
-  const cwd = mkdtempSync(join(tmpdir(), "approval-"));
-  const git = (...args) =>
-    execFileSync(
-      "git",
-      ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args],
-      { cwd, encoding: "utf8", stdio: "pipe" },
-    ).trim();
-  const commit = (file, text = "text\n") => {
-    writeFileSync(join(cwd, file), text);
-    git("add", ".");
-    git("commit", "-qm", file);
-    return git("rev-parse", "HEAD");
-  };
-  const holds = () =>
-    approvalHolds(approved, git("rev-parse", "HEAD"), "main", git);
-  let approved;
-  try {
-    git("init", "-qb", "main");
-    commit("start");
-    git("checkout", "-qb", "feature");
-    approved = commit("feature");
-    git("checkout", "-q", "main");
-    commit("other");
-    git("update-ref", "refs/remotes/origin/main", "main");
-    git("checkout", "-q", "feature");
-    expect(holds()).toBe(true);
-    git("merge", "-q", "--no-edit", "main");
-    expect(holds()).toBe(true);
-    // The same merge with an edit added to it.
-    writeFileSync(join(cwd, "feature"), "changed\n");
-    git("commit", "-qa", "--amend", "--no-edit");
-    expect(holds()).toBe(false);
-    git("reset", "-q", "--hard", approved);
-    commit("more");
-    expect(holds()).toBe(false);
-  } finally {
-    rmSync(cwd, { recursive: true, force: true });
-  }
-});
+// Starts dozens of git processes, which is slow on Windows.
+it(
+  "keeps an approval only if nothing but main was added",
+  { timeout: 60_000 },
+  () => {
+    const cwd = mkdtempSync(join(tmpdir(), "approval-"));
+    const git = (...args) =>
+      execFileSync(
+        "git",
+        ["-c", "user.name=t", "-c", "user.email=t@example.test", ...args],
+        { cwd, encoding: "utf8", stdio: "pipe" },
+      ).trim();
+    const commit = (file, text = "text\n") => {
+      writeFileSync(join(cwd, file), text);
+      git("add", ".");
+      git("commit", "-qm", file);
+      return git("rev-parse", "HEAD");
+    };
+    const holds = () =>
+      approvalHolds(approved, git("rev-parse", "HEAD"), "main", git);
+    let approved;
+    try {
+      git("init", "-qb", "main");
+      commit("start");
+      git("checkout", "-qb", "feature");
+      approved = commit("feature");
+      git("checkout", "-q", "main");
+      commit("other");
+      git("update-ref", "refs/remotes/origin/main", "main");
+      git("checkout", "-q", "feature");
+      expect(holds()).toBe(true);
+      git("merge", "-q", "--no-edit", "main");
+      expect(holds()).toBe(true);
+      // The same merge with an edit added to it.
+      writeFileSync(join(cwd, "feature"), "changed\n");
+      git("commit", "-qa", "--amend", "--no-edit");
+      expect(holds()).toBe(false);
+      git("reset", "-q", "--hard", approved);
+      commit("more");
+      expect(holds()).toBe(false);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  },
+);
 
 it("isn't clean while the merge waits to start again", () => {
   const output = run({ stops: ["Not merging yet: main changed."] });

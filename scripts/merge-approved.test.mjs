@@ -22,7 +22,7 @@ const fallbackStep = script("- id: wait", "\n  # Runs again here");
 
 // Stands in for GitHub's CLI: picks the answer by URL and applies --jq to it.
 const GH = `#!/bin/sh
-[ "$*" = "pr merge 1 --merge --match-head-commit head" ] && { echo MERGED; exit; }
+[ "$*" = "pr merge 1 --merge --match-head-commit $SHA" ] && { echo MERGED; exit; }
 for query; do :; done
 case "$*" in
   *graphql*) name=threads ;;
@@ -276,6 +276,15 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
     const output = merge({ live: { object: { sha: "newer" } } });
     expect(output).toContain("Not merging yet: main or this PR changed");
     expect(output).not.toContain("MERGED");
+    // Nothing starts it again for another target branch.
+    const other = merge(
+      { live: { object: { sha: "newer" } } },
+      "9",
+      mergeStep,
+      { env: { BASE: "release" } },
+    );
+    expect(other).toContain("Not merging: release or this PR changed");
+    expect(other).not.toContain("MERGED");
   });
 
   it("merges a branch tested by itself only if it has all of main", () => {

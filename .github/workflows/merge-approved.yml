@@ -262,7 +262,11 @@ jobs:
             tested=$(gh api "repos/$GH_REPO/commits/$GITHUB_SHA" --jq '[.parents[].sha] | join(" ")')
             [ "$tested" = "$live $SHA" ] && behind=0 || behind=1
           fi
-          [ "$behind" = 0 ] || later "$BASE or this PR changed after CI tested it. update-prs.yml brings in $BASE and starts this again."
+          if [ "$behind" != 0 ]; then
+            # update-prs.yml looks after pull requests into main only.
+            [ "$BASE" = main ] || stop "$BASE or this PR changed after CI tested it."
+            later "main or this PR changed after CI tested it. update-prs.yml brings in main and starts this again."
+          fi
 
           # Refuses if anything was pushed after the review.
           gh pr merge "$PR" --merge --match-head-commit "$SHA"
