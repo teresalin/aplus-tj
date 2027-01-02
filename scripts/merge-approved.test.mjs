@@ -453,3 +453,25 @@ describe.skipIf(!runnable)("merge-approved.yml", { timeout: 60_000 }, () => {
     expect(output).not.toContain("MERGED");
   });
 });
+
+// Needs only bash, so it runs everywhere.
+it.each([
+  ["nothing", "main", "", 0, ["ci.yml", "update-prs.yml"]],
+  ["CI", "main", "ci.yml", 1, ["ci.yml", "update-prs.yml"]],
+  ["the updates", "main", "update-prs.yml", 1, ["ci.yml", "update-prs.yml"]],
+  ["nothing, for another branch", "release", "", 0, ["ci.yml"]],
+])(
+  "starts the rest after a merge when this fails: %s",
+  (_, BASE, FAILS, status, started) => {
+    const step = workflow
+      .split("- if: steps.merge.outputs.merged == 'true'\n        run: |\n")[1]
+      .replace(/^ {10}/gm, "");
+    const gh = 'gh() { echo "$3"; [ "$3" != "$FAILS" ]; }\n';
+    const run = spawnSync("bash", ["-e", "-c", gh + step], {
+      encoding: "utf8",
+      env: { ...process.env, BASE, FAILS },
+    });
+    expect(run.stdout.trim().split("\n")).toEqual(started);
+    expect(run.status).toBe(status);
+  },
+);
